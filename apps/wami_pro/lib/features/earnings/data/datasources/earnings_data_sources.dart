@@ -7,6 +7,7 @@ abstract interface class EarningsRemoteDataSource {
   Future<EarningsSummary> earnings(EarningsPeriod period);
   Future<PartnerWallet> wallet();
   Future<PartnerWallet> withdraw(int amount);
+  Future<PartnerWallet> topUp(int amount, MobileMoneyOperator operator);
   Future<Performance> performance();
   Future<TransferReceipt> transfer(String phone, int amount, String? note);
 }
@@ -188,6 +189,18 @@ class EarningsApiDataSource implements EarningsRemoteDataSource {
     return _snapshot();
   }
 
+  /// Route à créer côté serveur (voir API.md) : demande de paiement Mobile Money vers le portefeuille.
+  /// La réponse arrive quand le partenaire a validé sur son téléphone (ou échoue au bout de 3 minutes).
+  @override
+  Future<PartnerWallet> topUp(int amount, MobileMoneyOperator operator) async {
+    await _api.post('$_wallet/topup', body: {
+      'amount': amount,
+      'operator': operator.name.toUpperCase(),
+      'phone': _session.requireIdentity.phone,
+    });
+    return _snapshot();
+  }
+
   @override
   Future<TransferReceipt> transfer(String phone, int amount, String? note) async {
     // Le contrôle de solde du serveur compte aussi le bonus ; un transfert de gains ne peut débiter que le solde principal.
@@ -246,6 +259,9 @@ class EarningsFakeDataSource implements EarningsRemoteDataSource {
   final FakeBackend _fake;
 
   int _available = 48750;
+
+  /// Commission due sur les courses payées en espèces (réglée par une recharge).
+  int _due = 3200;
   final _movements = <WalletMovement>[
     WalletMovement(label: 'Course · Fidjrossè', date: DateTime.now().subtract(const Duration(hours: 1)), amount: 1509),
     WalletMovement(label: 'Retrait Mobile Money', date: DateTime.now().subtract(const Duration(days: 2)), amount: -52000),
@@ -293,7 +309,7 @@ class EarningsFakeDataSource implements EarningsRemoteDataSource {
 
   PartnerWallet _snapshot() => PartnerWallet(
         available: _available,
-        cashCommissionDue: 3200,
+        cashCommissionDue: _due,
         payoutMethod: 'Mobile Money · [Opérateur A] •• 12',
         payoutSchedule: 'Versement automatique chaque [lundi] · à valider',
         movements: List.unmodifiable(_movements),
@@ -310,6 +326,17 @@ class EarningsFakeDataSource implements EarningsRemoteDataSource {
     await _fake.latency(1.5);
     _available -= amount;
     _movements.insert(0, WalletMovement(label: 'Retrait Mobile Money', date: DateTime.now(), amount: -amount));
+    return _snapshot();
+  }
+
+  @override
+  Future<PartnerWallet> topUp(int amount, MobileMoneyOperator operator) async {
+    // Démo : la confirmation sur le téléphone prend quelques secondes.
+    await _fake.latency(3);
+    _movements.insert(0, WalletMovement(label: 'Recharge ${operator.label}', date: DateTime.now(), amount: amount));
+    final settle = amount < _due ? amount : _due;
+    _due -= settle;
+    _available += amount - settle;
     return _snapshot();
   }
 

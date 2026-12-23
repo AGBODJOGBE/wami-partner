@@ -4,16 +4,19 @@ import 'package:go_router/go_router.dart';
 import 'package:wami_core/wami_core.dart';
 
 import '../../../../shared/contact.dart';
+import '../../../../shared/dialogs.dart';
 import '../../../../shared/photo_picker.dart';
 import '../../../../shared/routes.dart';
 import '../../domain/entities/fare.dart';
 import '../../domain/entities/mission.dart';
 import '../bloc/missions_bloc.dart';
-import '../../../../shared/dialogs.dart';
 import '../widgets/mission_widgets.dart';
 
-/// Mission en cours. Le panneau change selon l'étape :
-/// vers le client → sur place (attente + code, ou collecte) → en course / en route → fin.
+/// Mission en cours (v2). Carte plein écran, bandeau de navigation, panneau du bas qui change
+/// selon l'étape. Les actions qui engagent se font au curseur à glisser.
+///
+/// Course : vers le client → sur place (attente) → [sortie de groupe : pointage] → en course → fin.
+/// Livraison : vers le retrait → collecte (photo) → vers le destinataire → remise (code + photo).
 class ActiveMissionPage extends StatelessWidget {
   const ActiveMissionPage({super.key});
 
@@ -35,29 +38,25 @@ class ActiveMissionPage extends StatelessWidget {
         final m = s.active;
         if (m == null) return const Scaffold(body: WamiLoading());
         final onTrip = m.stage == MissionStage.inProgress || m.stage == MissionStage.paused;
+        final (title, subtitle) = _headline(m);
         return Scaffold(
           body: Stack(
             children: [
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                height: 480,
-                child: RouteMapView(progress: onTrip ? m.progress(s.now) : null),
-              ),
+              Positioned.fill(child: RouteMapView(progress: onTrip ? m.progress(s.now) : null)),
               SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Row(children: [
-                    WamiIconButton(icon: Icons.keyboard_arrow_down_rounded, tooltip: 'Réduire', onPressed: () => context.pop()),
-                    const SizedBox(width: 10),
-                    Expanded(child: StatusPill(live: true, child: Text(_headline(m), overflow: TextOverflow.ellipsis))),
-                  ]),
+                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                  child: NavBanner(
+                    title: title,
+                    subtitle: subtitle,
+                    onCollapse: () => context.pop(),
+                    onOpenMaps: () => showWamiMessage(context, 'Ouverture dans l’app de navigation : à brancher'),
+                  ),
                 ),
               ),
               Align(
                 alignment: Alignment.bottomCenter,
-                child: WamiSheet(key: ValueKey(m.stage), children: _panel(context, s, m)),
+                child: WamiSheet(key: ValueKey('${m.stage}-${m.presentIds != null}'), children: _panel(context, s, m)),
               ),
             ],
           ),
@@ -66,26 +65,29 @@ class ActiveMissionPage extends StatelessWidget {
     );
   }
 
-  String _headline(ActiveMission m) => switch (m.stage) {
-        MissionStage.toPickup => 'Vers ${m.offer.pickup.label}',
-        MissionStage.atPickup => m.offer.kind.isDelivery ? 'Collecte en cours' : 'Sur place · attente du client',
-        MissionStage.inProgress => 'Vers ${m.offer.dropoff.label}',
-        MissionStage.paused => 'Course en pause',
-        MissionStage.completed => 'Terminé',
-        MissionStage.cancelled => 'Annulée',
-        MissionStage.failed => 'Livraison échouée',
-        MissionStage.returning => 'Retour du colis',
-      };
+  (String, String) _headline(ActiveMission m) {
+    final o = m.offer;
+    final g = o.group;
+    return switch (m.stage) {
+      MissionStage.toPickup => ('Vers ${o.pickup.label}', [o.pickup.address, if (o.pickup.note != null) '« ${o.pickup.note} »'].where((e) => e.isNotEmpty).join(' · ')),
+      MissionStage.atPickup when g != null && m.presentIds == null => ('Rendez-vous', g.meetingPoint),
+      MissionStage.atPickup => (o.kind.isDelivery ? 'Collecte' : 'Sur place', o.kind.isDelivery ? o.pickup.label : 'Attente du client'),
+      MissionStage.inProgress => ('Vers ${o.dropoff.label}', '${km(o.tripKm)} km · ~${o.tripMinutes} min'),
+      MissionStage.paused => ('Course en pause', o.dropoff.label),
+      MissionStage.completed => ('Terminé', ''),
+      MissionStage.cancelled => ('Annulée', ''),
+      MissionStage.failed => ('Livraison échouée', o.pickup.label),
+      MissionStage.returning => ('Retour du colis', o.pickup.label),
+    };
+  }
 
   List<Widget> _panel(BuildContext context, MissionsState s, ActiveMission m) {
     final bloc = context.read<MissionsBloc>();
-    final o = m.offer;
-
     final dest = s.destinationChange;
     final banner = <Widget>[
       if (dest != null)
         GlassCard(
-          borderColor: WamiColors.orangeLight.withValues(alpha: 0.6),
+          color: WamiColors.accent.withValues(alpha: 0.12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('Le client veut changer de destination', style: Theme.of(context).textTheme.titleSmall),
             Text(dest.address, style: Theme.of(context).textTheme.bodyMedium),
@@ -99,7 +101,7 @@ class ActiveMissionPage extends StatelessWidget {
           ]),
         ),
     ];
-    return [...banner, ..._stagePanel(context, s, m, bloc, o)];
+    return [...banner, ..._stagePanel(context, s, m, bloc, m.offer)];
   }
 
   Future<void> _cancel(BuildContext context, ActiveMission m) async {
@@ -108,7 +110,9 @@ class ActiveMissionPage extends StatelessWidget {
       title: 'Annuler la mission ?',
       hint: 'Motif (facultatif)',
       confirmLabel: 'Annuler la mission',
-      suggestions: m.offer.kind.isDelivery ? const ['Colis introuvable', 'Problème de véhicule'] : const ['Problème de véhicule', 'Client injoignable'],
+      suggestions: m.offer.kind.isDelivery
+          ? const ['Colis introuvable', 'Problème de véhicule']
+          : const ['Le client m’a demandé d’annuler', 'Trop de passagers ou de bagages', 'Problème de véhicule', 'Je ne me sens pas en sécurité'],
     );
     if (reason != null && context.mounted) context.read<MissionsBloc>().add(CancelRequested(reason));
   }
@@ -126,137 +130,148 @@ class ActiveMissionPage extends StatelessWidget {
   }
 
   List<Widget> _stagePanel(BuildContext context, MissionsState s, ActiveMission m, MissionsBloc bloc, MissionOffer o) {
-    void soon(String what) => showWamiMessage(context, '$what : à brancher');
+    final t = Theme.of(context).textTheme;
     switch (m.stage) {
       case MissionStage.toPickup:
         return [
-          Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SectionLabel(o.kind == MissionKind.ride ? 'Prise en charge' : 'Collecte'),
-                Text([o.pickup.label, o.pickup.address].where((e) => e.isNotEmpty).join(' · '), style: Theme.of(context).textTheme.titleSmall),
-              ]),
-            ),
-            WamiIconButton(icon: Icons.navigation_rounded, tooltip: 'Ouvrir dans Google Maps', onPressed: () => soon('Navigation')),
-          ]),
-          if (o.pickup.note != null)
-            GlassCard(child: Text('« ${o.pickup.note} »', style: Theme.of(context).textTheme.bodyMedium)),
           CustomerDock(
             name: o.pickup.contactName ?? o.customerName,
+            subtitle: '${km(o.distanceToPickupKm)} km · ${o.pickup.label}',
             onMessage: () => context.push(ProRoutes.chat),
             onCall: () => Contact.call(context, o.pickup.contactPhone),
           ),
-          WamiPrimaryButton(
+          if (o.group != null)
+            GlassCard(
+              child: Row(children: [
+                const Icon(Icons.groups_rounded),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Sortie de groupe : ensuite, rendez-vous à ${o.group!.meetingPoint} pour ${o.group!.participants.length - 1} passager(s).',
+                    style: t.bodySmall?.copyWith(color: context.wami.ink),
+                  ),
+                ),
+              ]),
+            ),
+          WamiSlideToConfirm(
             label: switch (o.kind) {
               MissionKind.ride => 'Je suis arrivé',
               MissionKind.parcel => 'Je suis au point de collecte',
               MissionKind.meal => 'Je suis au restaurant',
             },
-            icon: Icons.flag_rounded,
             loading: s.busy,
-            onPressed: () => bloc.add(const ArrivedPressed()),
+            onConfirmed: () => bloc.add(const ArrivedPressed()),
           ),
-          TextButton(onPressed: s.busy ? null : () => _cancel(context, m), child: const Text('Annuler la mission')),
+          Center(
+            child: TextButton(
+              onPressed: s.busy ? null : () => _cancel(context, m),
+              child: Text('Annuler la mission', style: TextStyle(color: context.wami.inkMuted)),
+            ),
+          ),
         ];
 
       case MissionStage.atPickup:
         if (o.kind.isDelivery) {
           return [
             _PickupPanel(mission: m, busy: s.busy),
-            TextButton(onPressed: s.busy ? null : () => _fail(context), child: const Text('Signaler un problème à la collecte')),
+            Center(child: TextButton(onPressed: s.busy ? null : () => _fail(context), child: const Text('Signaler un problème à la collecte'))),
           ];
         }
-        return [_RideStartPanel(waited: m.waitedSeconds(s.now), policy: s.policy, name: o.customerName, phone: o.pickup.contactPhone, busy: s.busy)];
+        if (o.group != null && m.presentIds == null) {
+          return [_BoardingPanel(mission: m, busy: s.busy, waited: m.waitedSeconds(s.now))];
+        }
+        return [
+          _RideStartPanel(mission: m, waited: m.waitedSeconds(s.now), policy: s.policy, busy: s.busy),
+        ];
 
       case MissionStage.inProgress:
       case MissionStage.paused:
         final fare = s.liveFare;
+        final present = m.present;
         return [
           if (m.stage == MissionStage.paused) PauseBanner(seconds: m.pausedSeconds(s.now), policy: s.policy),
-          GlassCard(
-            child: Column(children: [
-              Row(children: [
-                Expanded(child: Text(o.dropoff.label, style: Theme.of(context).textTheme.titleSmall)),
-                NumberText('${(o.tripMinutes * (1 - m.progress(s.now))).ceil()} min', size: 14),
-              ]),
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: LinearProgressIndicator(
-                  value: m.progress(s.now),
-                  minHeight: 6,
-                  color: WamiColors.orangeLight,
-                  backgroundColor: Colors.white.withValues(alpha: 0.1),
+          Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Vers ${o.dropoff.label}', style: t.titleLarge),
+                Text(
+                  '${(o.tripMinutes * (1 - m.progress(s.now))).ceil()} min restantes'
+                  '${fare != null && o.kind == MissionKind.ride ? ' · ${Fmt.fcfa(fare.total)} en cours' : ''}',
+                  style: t.bodySmall,
                 ),
-              ),
-              if (fare != null && o.kind == MissionKind.ride) ...[
-                const SizedBox(height: 10),
-                Row(children: [
-                  Text('Total en cours', style: Theme.of(context).textTheme.bodySmall),
-                  const Spacer(),
-                  NumberText(Fmt.fcfa(fare.total), size: 15),
-                ]),
-              ],
-            ]),
+              ]),
+            ),
+            if (present.isNotEmpty)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                for (final p in present.take(4))
+                  Padding(padding: const EdgeInsets.only(left: 4), child: WamiAvatar(initials: p.initials, size: 32)),
+              ]),
+          ]),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: m.progress(s.now),
+              minHeight: 8,
+              color: WamiColors.accent,
+              backgroundColor: context.wami.glassFill,
+            ),
           ),
-          // Pendant la course : plus d'appel ni de message.
           if (o.kind == MissionKind.ride) ...[
             Row(children: [
-              Expanded(child: WamiGhostButton(label: 'Urgence', icon: Icons.sos_rounded, onPressed: () => soon('Urgence'))),
+              Expanded(
+                child: WamiGhostButton(
+                  label: m.stage == MissionStage.paused ? 'Reprendre' : 'Pause',
+                  icon: m.stage == MissionStage.paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                  onPressed: s.busy ? null : () => bloc.add(const PauseToggled()),
+                ),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: WamiGhostButton(
-                  label: 'Terminer',
-                  icon: Icons.flag_rounded,
-                  onPressed: s.busy ? null : () => bloc.add(const CompleteRequested()),
+                  label: 'Urgence',
+                  icon: Icons.sos_rounded,
+                  color: context.wami.danger,
+                  onPressed: () => context.push(ProRoutes.urgency),
                 ),
               ),
             ]),
-            WamiPrimaryButton(
-              label: m.stage == MissionStage.paused ? 'Reprendre la course' : 'Mettre en pause',
-              icon: m.stage == MissionStage.paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+            WamiSlideToConfirm(
+              label: 'Terminer la course',
+              color: context.isDark ? const Color(0xFF2B3B63) : WamiColors.nuit,
+              foreground: Colors.white,
               loading: s.busy,
-              onPressed: () => bloc.add(const PauseToggled()),
+              onConfirmed: () => bloc.add(const CompleteRequested()),
             ),
           ] else ...[
-            WamiPrimaryButton(
-              label: 'Je suis chez le destinataire',
-              icon: Icons.flag_rounded,
-              onPressed: () => context.push(ProRoutes.handover),
+            CustomerDock(
+              name: o.dropoff.contactName ?? 'Destinataire',
+              subtitle: [o.dropoff.label, if (o.dropoff.note != null) '« ${o.dropoff.note} »'].join(' · '),
+              onMessage: () => context.push(ProRoutes.chat),
+              onCall: () => Contact.call(context, o.dropoff.contactPhone),
             ),
-            TextButton(onPressed: s.busy ? null : () => _fail(context), child: const Text('Remise impossible : signaler')),
+            WamiSlideToConfirm(label: 'Je suis arrivé', onConfirmed: () => context.push(ProRoutes.handover)),
+            Center(child: TextButton(onPressed: s.busy ? null : () => _fail(context), child: const Text('Destinataire absent ou remise impossible'))),
           ],
         ];
 
       case MissionStage.failed:
         return [
-          Text('Livraison échouée', style: Theme.of(context).textTheme.titleMedium),
+          Text('Livraison échouée', style: t.titleLarge),
           Text(
             m.canReturn
-                ? 'Rapportez le colis à l’expéditeur, ou annulez la mission.'
+                ? 'Rapportez le colis à l’expéditeur (aller et retour payés), ou annulez la mission.'
                 : 'Le colis n’a pas été collecté : annulez la mission.',
-            style: Theme.of(context).textTheme.bodySmall,
+            style: t.bodySmall,
           ),
-          if (m.canReturn)
-            WamiPrimaryButton(
-              label: 'Retourner le colis',
-              icon: Icons.u_turn_left_rounded,
-              loading: s.busy,
-              onPressed: () => bloc.add(const ReturnStarted()),
-            ),
+          if (m.canReturn) WamiSlideToConfirm(label: 'Rapporter le colis', loading: s.busy, onConfirmed: () => bloc.add(const ReturnStarted())),
           WamiGhostButton(label: 'Annuler la mission', onPressed: s.busy ? null : () => _cancel(context, m)),
         ];
 
       case MissionStage.returning:
         return [
-          Text('Retour du colis', style: Theme.of(context).textTheme.titleMedium),
-          Text('Rendez le colis à ${o.pickup.contactName ?? 'l’expéditeur'}, puis confirmez.', style: Theme.of(context).textTheme.bodySmall),
-          WamiPrimaryButton(
-            label: 'Colis rendu',
-            icon: Icons.check_rounded,
-            loading: s.busy,
-            onPressed: () => bloc.add(const ReturnCompleted()),
-          ),
+          Text('Retour du colis', style: t.titleLarge),
+          Text('Rendez le colis à ${o.pickup.contactName ?? 'l’expéditeur'}, puis confirmez.', style: t.bodySmall),
+          WamiSlideToConfirm(label: 'Colis rendu', loading: s.busy, onConfirmed: () => bloc.add(const ReturnCompleted())),
         ];
 
       case MissionStage.completed:
@@ -266,46 +281,174 @@ class ActiveMissionPage extends StatelessWidget {
   }
 }
 
-/// Course : compteur d'attente puis démarrage (le serveur n'exige pas de code du client).
-class _RideStartPanel extends StatefulWidget {
-  const _RideStartPanel({required this.waited, required this.policy, required this.name, required this.phone, required this.busy});
+/// Course classique (ou sortie de groupe après le pointage) : compteur d'attente puis départ.
+class _RideStartPanel extends StatelessWidget {
+  const _RideStartPanel({required this.mission, required this.waited, required this.policy, required this.busy});
+  final ActiveMission mission;
   final int waited;
   final FarePolicy policy;
-  final String name;
-  final String? phone;
   final bool busy;
 
   @override
-  State<_RideStartPanel> createState() => _RideStartPanelState();
-}
-
-class _RideStartPanelState extends State<_RideStartPanel> {
-  @override
   Widget build(BuildContext context) {
+    final o = mission.offer;
+    final present = mission.present;
+    final bloc = context.read<MissionsBloc>();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        WaitingRing(waited: widget.waited, policy: widget.policy),
-        const SizedBox(height: 12),
-        CustomerDock(
-          name: widget.name,
-          onMessage: () => context.push(ProRoutes.chat),
-          onCall: () => Contact.call(context, widget.phone),
-        ),
-        const SizedBox(height: 12),
-        if (widget.waited >= widget.policy.noShowCancelSeconds)
-          TextButton(
-            onPressed: widget.busy ? null : () => context.read<MissionsBloc>().add(const NoShowRequested()),
-            child: const Text('Client absent : annuler avec frais'),
+        if (present.isEmpty) ...[
+          WaitingRing(waited: waited, policy: policy),
+          const SizedBox(height: 12),
+          CustomerDock(
+            name: o.customerName,
+            subtitle: o.pickup.note == null ? o.pickup.label : '« ${o.pickup.note} »',
+            onMessage: () => context.push(ProRoutes.chat),
+            onCall: () => Contact.call(context, o.pickup.contactPhone),
           ),
-        const SizedBox(height: 6),
-        WamiPrimaryButton(
-          label: 'Démarrer la course',
-          icon: Icons.play_arrow_rounded,
-          loading: widget.busy,
-          onPressed: () => context.read<MissionsBloc>().add(const StartRequested()),
+        ] else
+          GlassCard(
+            child: Row(children: [
+              const Icon(Icons.how_to_reg_rounded),
+              const SizedBox(width: 10),
+              Expanded(child: Text('${present.length} à bord : ${present.map((p) => p.firstName).join(', ')}')),
+            ]),
+          ),
+        const SizedBox(height: 12),
+        WamiSlideToConfirm(
+          label: present.isEmpty ? 'Client à bord · démarrer' : 'Démarrer · ${present.length} à bord',
+          loading: busy,
+          onConfirmed: () => bloc.add(const StartRequested()),
         ),
+        if (present.isEmpty && waited >= policy.noShowCancelSeconds)
+          Center(
+            child: TextButton(
+              onPressed: busy ? null : () => bloc.add(const NoShowRequested()),
+              child: const Text('Client absent : annuler avec frais'),
+            ),
+          ),
       ],
+    );
+  }
+}
+
+/// Sortie de groupe : le chauffeur pointe chaque participant attendu (présent ou absent).
+/// Le prix est divisé entre les présents ; un absent ne paie rien.
+class _BoardingPanel extends StatefulWidget {
+  const _BoardingPanel({required this.mission, required this.busy, required this.waited});
+  final ActiveMission mission;
+  final bool busy;
+  final int waited;
+
+  @override
+  State<_BoardingPanel> createState() => _BoardingPanelState();
+}
+
+class _BoardingPanelState extends State<_BoardingPanel> {
+  late final Map<String, bool?> _marks = {
+    for (final p in widget.mission.offer.group!.participants) p.id: p.organizer ? true : null,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final g = widget.mission.offer.group!;
+    final t = Theme.of(context).textTheme;
+    final present = _marks.entries.where((e) => e.value == true).map((e) => e.key).toSet();
+    final ready = _marks.values.every((v) => v != null);
+    final share = present.isEmpty ? 0 : (widget.mission.offer.clientPrice ~/ present.length) ~/ 50 * 50;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(children: [
+          Expanded(child: Text('Qui monte ?', style: t.titleLarge)),
+          StatusPill(child: Text(Fmt.clock(widget.waited))),
+        ]),
+        Text(
+          'Le prix est divisé entre les présents ; un absent ne paie rien.'
+          '${present.isEmpty ? '' : ' Part estimée : ${Fmt.fcfa(share)}.'}',
+          style: t.bodySmall,
+        ),
+        const SizedBox(height: 10),
+        for (final p in g.participants)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: GlassCard(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(children: [
+                WamiAvatar(initials: p.initials, size: 40),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(p.firstName, style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    if (p.note != null) Text(p.note!, style: t.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ]),
+                ),
+                _PresenceToggle(
+                  value: _marks[p.id],
+                  onChanged: (v) {
+                    WamiHaptics.tap(context);
+                    setState(() => _marks[p.id] = v);
+                  },
+                ),
+              ]),
+            ),
+          ),
+        WamiSlideToConfirm(
+          label: ready ? 'Valider · ${present.length} présent(s)' : 'Pointez chaque passager',
+          loading: widget.busy,
+          onConfirmed: ready && present.isNotEmpty ? () => context.read<MissionsBloc>().add(BoardingConfirmed(present)) : null,
+        ),
+        if (ready && present.isEmpty)
+          Center(
+            child: TextButton(
+              onPressed: () => context.read<MissionsBloc>().add(const NoShowRequested()),
+              child: const Text('Personne n’est venu : annuler avec frais'),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Présent / Absent, sans choix par défaut (le chauffeur doit pointer chacun).
+class _PresenceToggle extends StatelessWidget {
+  const _PresenceToggle({required this.value, required this.onChanged});
+  final bool? value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.wami;
+    Widget option(bool v, String label) {
+      final on = value == v;
+      return Semantics(
+        button: true,
+        selected: on,
+        child: GestureDetector(
+          onTap: () => onChanged(v),
+          child: AnimatedContainer(
+            duration: WamiMotion.fast,
+            width: 80,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              color: on ? (v ? WamiColors.success : p.card) : Colors.transparent,
+              boxShadow: on && !v ? [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 4)] : null,
+            ),
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: on && v ? Colors.white : (on ? p.inkMuted : p.ink)),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: p.glassFill, borderRadius: BorderRadius.circular(14)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [option(true, 'Présent'), option(false, 'Absent')]),
     );
   }
 }
@@ -333,28 +476,23 @@ class _PickupPanelState extends State<_PickupPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(children: [
-          Expanded(child: Text(o.kind == MissionKind.meal ? 'Commande n° ${o.orderNumber}' : 'Collecte du colis', style: t.titleMedium)),
-          WamiTag(o.kind == MissionKind.meal ? 'Retrait' : 'Étape 1/2', tint: WamiColors.glowLivraison),
-        ]),
+        Text(o.kind == MissionKind.meal ? 'Commande ${o.orderNumber ?? ''}' : 'Collecte du colis', style: t.titleLarge),
         if (o.items.isNotEmpty) ...[
           const SizedBox(height: 8),
           GlassCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               for (final it in o.items) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Text(it)),
-              Text('Déjà payé par le client · rien à encaisser', style: t.bodySmall),
+              Text('Payé en ligne : rien à encaisser', style: t.bodySmall),
             ]),
           ),
         ],
         const SizedBox(height: 10),
         GlassGroup(children: [
           for (final it in items)
-            CheckboxListTile(
+            WamiCheckRow(
               value: _checked.contains(it),
-              onChanged: (v) => setState(() => v == true ? _checked.add(it) : _checked.remove(it)),
-              title: Text(it, style: t.titleSmall),
-              activeColor: WamiColors.orange,
-              controlAffinity: ListTileControlAffinity.leading,
+              onChanged: (v) => setState(() => v ? _checked.add(it) : _checked.remove(it)),
+              child: Text(it),
             ),
           if (needPhoto)
             ListRow(
@@ -369,12 +507,12 @@ class _PickupPanelState extends State<_PickupPanel> {
             ),
         ]),
         const SizedBox(height: 12),
-        WamiPrimaryButton(
+        WamiSlideToConfirm(
           label: o.kind == MissionKind.meal ? 'Repas récupéré' : 'Colis récupéré',
           loading: widget.busy,
-          onPressed: () => context.read<MissionsBloc>().add(
-            PickupConfirmed(checked: {..._checked}, photoTaken: _photoPath != null, photoPath: _photoPath),
-          ),
+          onConfirmed: () => context.read<MissionsBloc>().add(
+                PickupConfirmed(checked: {..._checked}, photoTaken: _photoPath != null, photoPath: _photoPath),
+              ),
         ),
       ],
     );

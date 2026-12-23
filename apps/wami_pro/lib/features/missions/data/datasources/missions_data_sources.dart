@@ -22,6 +22,7 @@ abstract interface class MissionsRemoteDataSource {
   Future<ActiveMission> start(String id, String code);
   Future<ActiveMission> pause(String id);
   Future<ActiveMission> resume(String id);
+  Future<ActiveMission> confirmBoarding(String id, Set<String> presentIds);
   Future<ActiveMission> confirmPickup(String id, bool photoTaken, String? photoPath);
   Future<MissionReceipt> complete(String id);
   Future<MissionReceipt> handover(String id, String code, PaymentMode collectedWith, String? photoPath);
@@ -292,6 +293,26 @@ class MissionsApiDataSource implements MissionsRemoteDataSource {
       customerName: 'Client',
       customerRating: 0,
       acceptSeconds: _acceptSeconds,
+      group: _group(m['groupOuting']),
+    );
+  }
+
+  /// Sortie de groupe annoncée dans la proposition (champ à ajouter côté serveur, voir API.md).
+  GroupOuting? _group(Object? g) {
+    if (g is! Map) return null;
+    final list = g['participants'];
+    if (list is! List) return null;
+    return GroupOuting(
+      meetingPoint: (g['meetingPoint'] as String?) ?? 'Point de rendez-vous',
+      participants: [
+        for (final p in list.whereType<Map<dynamic, dynamic>>())
+          GroupParticipant(
+            id: '${p['id']}',
+            firstName: (p['firstName'] as String?) ?? 'Participant',
+            organizer: p['organizer'] == true,
+            note: p['note'] as String?,
+          ),
+      ],
     );
   }
 
@@ -487,6 +508,14 @@ class MissionsApiDataSource implements MissionsRemoteDataSource {
   Future<ActiveMission> pause(String id) async {
     await _api.patch('/api/driver/rides/$id/pause');
     return _loadRide(id, _current?.offer);
+  }
+
+  /// Route à créer côté serveur (voir API.md) : pointage des présents d'une sortie de groupe.
+  @override
+  Future<ActiveMission> confirmBoarding(String id, Set<String> presentIds) async {
+    await _api.patch('/api/driver/rides/$id/boarding', body: {'presentParticipantIds': presentIds.toList()});
+    final m = await _loadRide(id, _current?.offer);
+    return _current = m.copyWith(presentIds: presentIds);
   }
 
   @override
@@ -846,6 +875,32 @@ class MissionsFakeDataSource implements MissionsRemoteDataSource {
   }
 
   MissionOffer _next() {
+    // Une proposition sur quatre est une sortie de groupe (démo du pointage).
+    if (_seq % 4 == 0) {
+      final id = 'G${++_seq}';
+      return MissionOffer(
+        id: id,
+        kind: MissionKind.ride,
+        pickup: const Stop(label: 'Cadjèhoun', address: 'Devant la pharmacie', contactName: 'Afi', note: 'Robe jaune'),
+        dropoff: const Stop(label: 'Ganvié', address: 'Embarcadère d’Abomey-Calavi'),
+        distanceToPickupKm: 1.2,
+        tripKm: 11.8,
+        tripMinutes: 2,
+        clientPrice: 2600,
+        netEarning: 2340,
+        payment: PaymentMode.mobileMoney,
+        customerName: 'Afi',
+        customerRating: 4.8,
+        group: const GroupOuting(
+          meetingPoint: 'Carrefour Vèdoko',
+          participants: [
+            GroupParticipant(id: 'p1', firstName: 'Afi', organizer: true, note: 'Organisatrice'),
+            GroupParticipant(id: 'p2', firstName: 'Kevin', note: 'Attend devant la pharmacie'),
+            GroupParticipant(id: 'p3', firstName: 'Sena', note: 'Arrive dans 2 min'),
+          ],
+        ),
+      );
+    }
     final kind = MissionKind.values[_seq % 3];
     final id = 'M${++_seq}';
     return switch (kind) {
@@ -929,6 +984,12 @@ class MissionsFakeDataSource implements MissionsRemoteDataSource {
     await _fake.latency(0.6);
     final m = _require(id);
     return _active = m.copyWith(stage: MissionStage.inProgress, startedAt: DateTime.now());
+  }
+
+  @override
+  Future<ActiveMission> confirmBoarding(String id, Set<String> presentIds) async {
+    await _fake.latency(0.4);
+    return _active = _require(id).copyWith(presentIds: presentIds);
   }
 
   @override

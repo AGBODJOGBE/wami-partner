@@ -38,6 +38,11 @@ import '../../features/onboarding/domain/entities/partner.dart';
 import '../../features/onboarding/presentation/cubit/onboarding_cubit.dart';
 import '../../features/onboarding/presentation/pages/auth_pages.dart';
 import '../../features/onboarding/presentation/pages/onboarding_pages.dart';
+import '../../features/onboarding/presentation/pages/documents_renewal_page.dart';
+import '../../features/account/presentation/pages/settings_help_pages.dart';
+import '../../features/safety/presentation/cubit/safety_cubit.dart';
+import '../../features/safety/presentation/pages/safety_pages.dart';
+import '../../shared/local_store.dart';
 import '../../shared/routes.dart';
 import '../session/session_cubit.dart';
 
@@ -100,9 +105,10 @@ class AppRouter {
         builder: (_, __, shell) => WamiNavShell(
           navigationShell: shell,
           tabs: const [
-            (Icons.radar_rounded, 'Missions'),
+            (Icons.two_wheeler_rounded, 'Conduire'),
             (Icons.bar_chart_rounded, 'Gains'),
-            (Icons.person_rounded, 'Compte'),
+            (Icons.account_balance_wallet_outlined, 'Portefeuille'),
+            (Icons.person_outline_rounded, 'Compte'),
           ],
         ),
         branches: [
@@ -115,25 +121,36 @@ class AppRouter {
               builder: (_, __) => BlocProvider(create: (_) => sl<EarningsCubit>()..load(), child: const EarningsPage()),
               routes: [
                 GoRoute(
-                  path: 'wallet',
-                  parentNavigatorKey: _rootKey,
-                  builder: (_, __) => BlocProvider(
-                    create: (_) => sl<PartnerWalletCubit>()..load(),
-                    child: const PartnerWalletPage(),
-                  ),
-                ),
-                GoRoute(
-                  path: 'transfer',
-                  parentNavigatorKey: _rootKey,
-                  builder: (_, __) => BlocProvider(create: (_) => sl<TransferCubit>(), child: const TransferPage()),
-                ),
-                GoRoute(
                   path: 'performance',
                   parentNavigatorKey: _rootKey,
                   builder: (_, __) => BlocProvider(
                     create: (_) => sl<PerformanceCubit>()..load(),
                     child: const PerformancePage(),
                   ),
+                ),
+              ],
+            ),
+          ]),
+          // Portefeuille : les pages Retirer et Recharger ont leur propre cubit ; l'onglet se recharge au retour.
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: ProRoutes.wallet,
+              builder: (_, __) => BlocProvider(create: (_) => sl<PartnerWalletCubit>()..load(), child: const PartnerWalletPage()),
+              routes: [
+                GoRoute(
+                  path: 'withdraw',
+                  parentNavigatorKey: _rootKey,
+                  builder: (_, __) => BlocProvider(create: (_) => sl<PartnerWalletCubit>()..load(), child: const WithdrawPage()),
+                ),
+                GoRoute(
+                  path: 'topup',
+                  parentNavigatorKey: _rootKey,
+                  builder: (_, __) => BlocProvider(create: (_) => sl<PartnerWalletCubit>()..load(), child: const TopUpPage()),
+                ),
+                GoRoute(
+                  path: 'transfer',
+                  parentNavigatorKey: _rootKey,
+                  builder: (_, __) => BlocProvider(create: (_) => sl<TransferCubit>(), child: const TransferPage()),
                 ),
               ],
             ),
@@ -211,6 +228,30 @@ class AppRouter {
                     ),
                   ],
                 ),
+                // Documents : même cubit que l'inscription (liste et envoi des pièces).
+                ShellRoute(
+                  parentNavigatorKey: _rootKey,
+                  builder: (_, __, child) => BlocProvider(create: (_) => sl<OnboardingCubit>(), child: child),
+                  routes: [
+                    GoRoute(
+                      path: 'documents',
+                      builder: (_, __) => const DocumentsRenewalPage(),
+                      routes: [
+                        GoRoute(path: 'capture', builder: (_, s) => CapturePage(type: s.extra! as DocumentType)),
+                      ],
+                    ),
+                  ],
+                ),
+                GoRoute(
+                  path: 'settings',
+                  parentNavigatorKey: _rootKey,
+                  builder: (_, __) => SettingsPage(theme: sl<WamiThemeController>(), store: sl<LocalStore>()),
+                ),
+                GoRoute(
+                  path: 'help',
+                  parentNavigatorKey: _rootKey,
+                  builder: (_, __) => const HelpPage(),
+                ),
                 GoRoute(
                   path: 'password',
                   parentNavigatorKey: _rootKey,
@@ -220,6 +261,22 @@ class AppRouter {
             ),
           ]),
         ],
+      ),
+
+      // ── Sécurité ──
+      GoRoute(
+        path: ProRoutes.urgency,
+        builder: (context, __) => BlocProvider(
+          create: (_) => sl<SafetyCubit>(),
+          child: UrgencyPage(missionId: context.read<MissionsBloc>().state.active?.offer.id),
+        ),
+      ),
+      GoRoute(
+        path: ProRoutes.reportPassenger,
+        builder: (context, __) => BlocProvider(
+          create: (_) => sl<SafetyCubit>(),
+          child: ReportPassengerPage(missionId: context.read<MissionsBloc>().state.active?.offer.id),
+        ),
       ),
 
       GoRoute(

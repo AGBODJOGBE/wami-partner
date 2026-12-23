@@ -72,28 +72,22 @@ class WamiTag extends StatelessWidget {
   const WamiTag(this.text, {super.key, this.tint});
   final String text;
 
-  /// `null` : dégradé orange, texte blanc. Sinon : pastille teintée.
+  /// `null` : pastille orange, texte bleu nuit. Sinon : pastille teintée.
   final Color? tint;
 
   @override
   Widget build(BuildContext context) {
     final tinted = tint != null;
+    final fg = tinted
+        ? Color.lerp(tint, context.isDark ? WamiColors.white : const Color(0xFF000000), context.isDark ? 0.45 : 0.35)!
+        : WamiColors.nuit;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        gradient: tinted ? null : const LinearGradient(colors: [WamiColors.orangeLight, WamiColors.orangeDeep]),
-        color: tinted ? tint!.withValues(alpha: 0.16) : null,
-        borderRadius: BorderRadius.circular(WamiRadius.pill),
-        border: tinted ? Border.all(color: tint!.withValues(alpha: 0.45)) : null,
+        color: tinted ? tint!.withValues(alpha: 0.16) : WamiColors.accent,
+        borderRadius: BorderRadius.circular(9),
       ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          color: tinted ? Color.lerp(tint, WamiColors.white, context.isDark ? 0.55 : 0)! : WamiColors.white,
-        ),
-      ),
+      child: Text(text, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: fg)),
     );
   }
 }
@@ -120,35 +114,31 @@ class RatingText extends StatelessWidget {
   }
 }
 
-/// Avatar à initiales, cerclé d'orange.
+/// Avatar à initiales (fond chaud, initiales bleu nuit), cerclé du fond de l'écran.
 class WamiAvatar extends StatelessWidget {
   const WamiAvatar({super.key, required this.initials, this.size = 44, this.gradient});
   final String initials;
   final double size;
   final Gradient? gradient;
 
+  static const _tones = [Color(0xFFFFD27A), Color(0xFFBFE3FF), Color(0xFFFFC2B0), Color(0xFFC8F0D2), Color(0xFFE2D4FF)];
+
   @override
   Widget build(BuildContext context) {
+    final tone = _tones[initials.codeUnits.fold<int>(0, (a, b) => a + b) % _tones.length];
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: gradient ??
-            const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [WamiColors.nuitLight, WamiColors.nuit],
-            ),
-        boxShadow: [
-          BoxShadow(color: context.wami.surface, spreadRadius: 2),
-          BoxShadow(color: WamiColors.orangeLight.withValues(alpha: 0.7), spreadRadius: 4),
-        ],
+        color: gradient == null ? tone : null,
+        gradient: gradient,
+        border: Border.all(color: context.wami.surface, width: 2),
       ),
       child: Text(
         initials,
-        style: TextStyle(color: WamiColors.white, fontWeight: FontWeight.w700, fontSize: size * 0.32),
+        style: TextStyle(color: WamiColors.nuit, fontWeight: FontWeight.w800, fontSize: size * 0.34),
       ),
     );
   }

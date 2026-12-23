@@ -48,7 +48,7 @@ class ContractPage extends StatelessWidget {
           const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(value: c.progress, minHeight: 8, color: WamiColors.orangeLight, backgroundColor: Colors.white12),
+            child: LinearProgressIndicator(value: c.progress, minHeight: 8, color: WamiColors.orangeLight, backgroundColor: context.wami.glassFill),
           ),
           const SizedBox(height: 10),
           InfoRow('Total du contrat', Fmt.fcfa(c.total)),

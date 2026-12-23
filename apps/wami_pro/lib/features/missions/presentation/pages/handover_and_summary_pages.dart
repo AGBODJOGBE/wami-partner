@@ -94,7 +94,8 @@ class _HandoverPageState extends State<HandoverPage> {
   }
 }
 
-/// Fin de mission : détail transparent et note du client.
+/// Fin de mission (v2) : montant, partage entre les présents d'une sortie de groupe,
+/// encaissement des espèces confirmé personne par personne, note des passagers.
 class MissionSummaryPage extends StatefulWidget {
   const MissionSummaryPage({super.key});
 
@@ -105,66 +106,115 @@ class MissionSummaryPage extends StatefulWidget {
 class _MissionSummaryPageState extends State<MissionSummaryPage> {
   int _stars = 5;
 
+  /// Parts en espèces confirmées reçues (sortie de groupe payée en espèces).
+  final _received = <String>{};
+  bool _cashReceived = false;
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<MissionsBloc>().state;
     final r = s.receipt;
     if (r == null) return const Scaffold(body: WamiLoading());
     final percent = (s.policy.commissionRate * 100).round();
+    final t = Theme.of(context).textTheme;
+    final cash = r.payment == PaymentMode.cash;
+    final group = r.shares.isNotEmpty;
+    final allCash = !cash || (group ? _received.length == r.shares.length : _cashReceived);
     return PopScope(
       canPop: false,
       child: WamiScreen(
         showBack: false,
-        body: WamiSuccessView(
-          positive: true,
-          icon: Icons.check_rounded,
-          title: r.kind == MissionKind.ride ? 'Course terminée' : 'Livraison effectuée',
-          message: 'Payé par ${r.payment.label.toLowerCase()}',
+        body: Gap(
           children: [
-            GlassGroup(children: [
-              InfoRow(r.kind.label, Fmt.fcfa(r.clientPrice)),
-              if (r.waitingFee > 0) InfoRow('Attente facturée', Fmt.fcfa(r.waitingFee)),
-              if (r.pauseFee > 0) InfoRow('Pause', Fmt.fcfa(r.pauseFee)),
-              InfoRow('Payé par le client', Fmt.fcfa(r.total)),
-              InfoRow('Commission WAMI · $percent % à valider', '− ${Fmt.fcfa(r.commission)}', valueColor: context.wami.danger),
-              InfoRow('Votre gain', Fmt.fcfa(r.net), strong: true, valueColor: WamiColors.success),
-            ]),
-            if (r.commissionDueFromPartner) ...[
-              const SizedBox(height: 10),
-              GlassCard(
-                borderColor: WamiColors.glowHebergement.withValues(alpha: 0.4),
-                child: Text('Espèces : encaissez ${Fmt.fcfa(r.total)}. La commission est retenue sur votre solde.'),
+            Center(
+              child: Column(children: [
+                const SizedBox(height: 8),
+                StatusPill(
+                  child: Text(group
+                      ? 'Course terminée · ${r.shares.length} présent(s)'
+                      : (r.kind == MissionKind.ride ? 'Course terminée' : 'Livraison effectuée')),
+                ),
+                const SizedBox(height: 10),
+                Text(Fmt.fcfa(r.total), style: WamiTypography.number(44, color: context.wami.ink)),
+                Text('Votre gain net : ${Fmt.fcfa(r.net)}', style: t.bodyMedium?.copyWith(color: context.wami.inkMuted)),
+              ]),
+            ),
+            if (group)
+              GlassGroup(
+                header: 'Partage entre les présents',
+                children: [
+                  for (final sh in r.shares)
+                    ListRow(
+                      leading: WamiAvatar(initials: sh.name.isEmpty ? '?' : sh.name.substring(0, 1), size: 38),
+                      title: sh.name,
+                      subtitle: 'Sa part · ${Fmt.fcfa(sh.amount)}${sh.organizer ? ' (arrondi compris)' : ''}',
+                      trailing: cash
+                          ? (_received.contains(sh.participantId)
+                              ? WamiTag('Reçu ✓', tint: WamiColors.success)
+                              : TextButton(
+                                  onPressed: () => setState(() => _received.add(sh.participantId)),
+                                  child: const Text('J’ai reçu'),
+                                ))
+                          : WamiTag(r.payment.label, tint: WamiColors.success),
+                    ),
+                ],
               ),
-            ],
-            if (r.cashCollected > 0) ...[
-              const SizedBox(height: 10),
-              GlassCard(child: Text('Encaissé pour l’expéditeur : ${Fmt.fcfa(r.cashCollected)}')),
-            ],
-            const SizedBox(height: 16),
-            const SectionLabel('Noter le client'),
+            if (!group && cash)
+              GlassCard(
+                color: WamiColors.accent.withValues(alpha: 0.12),
+                child: Row(children: [
+                  Expanded(child: Text('Encaissez ${Fmt.fcfa(r.total)} en espèces.', style: t.bodyMedium)),
+                  if (_cashReceived)
+                    WamiTag('Reçu ✓', tint: WamiColors.success)
+                  else
+                    TextButton(onPressed: () => setState(() => _cashReceived = true), child: const Text('J’ai reçu')),
+                ]),
+              ),
+            GlassGroup(
+              header: 'Détail',
+              children: [
+                InfoRow(r.kind.label, Fmt.fcfa(r.clientPrice)),
+                if (r.waitingFee > 0) InfoRow('Attente facturée', Fmt.fcfa(r.waitingFee)),
+                if (r.pauseFee > 0) InfoRow('Pause', Fmt.fcfa(r.pauseFee)),
+                InfoRow('Commission WAMI · $percent %', '− ${Fmt.fcfa(r.commission)}', valueColor: context.wami.danger),
+                InfoRow('Votre gain', Fmt.fcfa(r.net), strong: true, valueColor: context.wami.success),
+              ],
+            ),
+            if (r.commissionDueFromPartner)
+              Text('Espèces : la commission de ${Fmt.fcfa(r.commission)} est à reverser depuis votre portefeuille.', style: t.bodySmall),
+            if (r.cashCollected > 0) GlassCard(child: Text('Encaissé pour l’expéditeur : ${Fmt.fcfa(r.cashCollected)}')),
+            Text(group ? 'Notez les passagers' : 'Notez le client', style: t.titleMedium),
             Row(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 for (var i = 1; i <= 5; i++)
                   IconButton(
                     tooltip: '$i étoile${i > 1 ? 's' : ''}',
-                    iconSize: 34,
+                    iconSize: 38,
                     onPressed: () => setState(() => _stars = i),
                     icon: Icon(
                       i <= _stars ? Icons.star_rounded : Icons.star_outline_rounded,
-                      color: i <= _stars ? WamiColors.orangeLight : Colors.white30,
+                      color: i <= _stars ? WamiColors.accent : context.wami.border,
                     ),
                   ),
               ],
             ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => context.push(ProRoutes.reportPassenger),
+                child: const Text('Signaler un passager'),
+              ),
+            ),
           ],
         ),
         bottom: WamiPrimaryButton(
-          label: 'Prochaine mission',
-          onPressed: () {
-            context.read<MissionsBloc>().add(ReceiptClosed(stars: _stars));
-            context.go(ProRoutes.missions);
-          },
+          label: allCash ? 'Mission suivante' : 'Confirmez les espèces reçues',
+          onPressed: allCash
+              ? () {
+                  context.read<MissionsBloc>().add(ReceiptClosed(stars: _stars));
+                  context.go(ProRoutes.missions);
+                }
+              : null,
         ),
       ),
     );

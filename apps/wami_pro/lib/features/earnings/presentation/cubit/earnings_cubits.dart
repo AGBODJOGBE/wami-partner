@@ -33,9 +33,40 @@ class EarningsCubit extends Cubit<(EarningsPeriod, DataState<EarningsSummary>)> 
 }
 
 class PartnerWalletCubit extends Cubit<DataState<PartnerWallet>> {
-  PartnerWalletCubit(this._get, this._withdraw) : super(const DataState());
+  PartnerWalletCubit(this._get, this._withdraw, this._topUp) : super(const DataState());
   final GetPartnerWallet _get;
   final WithdrawEarnings _withdraw;
+  final TopUpWallet _topUp;
+
+  /// Retrait d'un montant choisi vers le Mobile Money du compte.
+  Future<void> withdraw(int amount) async {
+    final w = state.data;
+    if (w == null) return;
+    emit(DataState(status: LoadStatus.ready, data: w, busy: true));
+    final r = await _withdraw(WithdrawParams(wallet: w, amount: amount));
+    emit(r.fold(
+      (f) => DataState(status: LoadStatus.ready, data: w, failure: f),
+      (updated) => DataState(status: LoadStatus.ready, data: updated, done: true),
+    ));
+  }
+
+  /// Recharge : `busy` tant que le partenaire n'a pas validé sur son téléphone.
+  Future<void> topUp(int amount, MobileMoneyOperator operator) async {
+    final w = state.data;
+    if (w == null) return;
+    emit(DataState(status: LoadStatus.ready, data: w, busy: true));
+    final r = await _topUp(TopUpParams(amount: amount, operator: operator));
+    emit(r.fold(
+      (f) => DataState(status: LoadStatus.ready, data: w, failure: f),
+      (updated) => DataState(status: LoadStatus.ready, data: updated, done: true),
+    ));
+  }
+
+  /// Revient à l'état chargé après un écran de réussite.
+  void acknowledge() {
+    final w = state.data;
+    if (w != null) emit(DataState(status: LoadStatus.ready, data: w));
+  }
 
   Future<void> load() async {
     emit(const DataState(status: LoadStatus.loading));

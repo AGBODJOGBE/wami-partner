@@ -34,6 +34,35 @@ class Stop extends Equatable {
   List<Object?> get props => [label, address, contactName, contactPhone, note];
 }
 
+/// Participant attendu d'une sortie de groupe (prénom seulement, règle de confidentialité).
+class GroupParticipant extends Equatable {
+  const GroupParticipant({required this.id, required this.firstName, this.organizer = false, this.note});
+  final String id;
+  final String firstName;
+
+  /// L'organisateur est pris en charge en premier ; il paie l'arrondi du partage (RG-27).
+  final bool organizer;
+
+  /// Information affichée au chauffeur (« Attend devant la pharmacie »).
+  final String? note;
+
+  String get initials => firstName.isEmpty ? '?' : firstName.substring(0, 1).toUpperCase();
+
+  @override
+  List<Object?> get props => [id, firstName, organizer, note];
+}
+
+/// Sortie de groupe : l'organisateur d'abord, puis les participants au point de rendez-vous
+/// (lieu public, RG-21). Le prix est divisé entre les présents pointés par le chauffeur (RG-22).
+class GroupOuting extends Equatable {
+  const GroupOuting({required this.meetingPoint, required this.participants});
+  final String meetingPoint;
+  final List<GroupParticipant> participants;
+
+  @override
+  List<Object?> get props => [meetingPoint, participants];
+}
+
 /// Mission proposée au partenaire, à accepter dans le délai imparti.
 class MissionOffer extends Equatable {
   const MissionOffer({
@@ -54,7 +83,8 @@ class MissionOffer extends Equatable {
     this.fragile = false,
     this.orderNumber,
     this.items = const [],
-    this.acceptSeconds = 15,
+    this.acceptSeconds = 30,
+    this.group,
   });
 
   final String id;
@@ -83,8 +113,13 @@ class MissionOffer extends Equatable {
   final String? orderNumber;
   final List<String> items;
 
-  /// Délai pour accepter (à valider : 15 s proposé).
+  /// Délai pour accepter : 30 s (cahier des charges 6.3).
   final int acceptSeconds;
+
+  /// Sortie de groupe (course uniquement), `null` pour une course classique.
+  final GroupOuting? group;
+
+  bool get isGroup => group != null;
 
   MissionOffer copyWith({
     Stop? pickup,
@@ -112,13 +147,14 @@ class MissionOffer extends Equatable {
       orderNumber: orderNumber,
       items: items,
       acceptSeconds: acceptSeconds,
+      group: group,
     );
   }
 
   @override
   List<Object?> get props => [
         id, kind, pickup, dropoff, distanceToPickupKm, tripKm, tripMinutes, clientPrice, netEarning,
-        payment, customerName, customerRating, cashToCollect, parcelSize, fragile, orderNumber, items, acceptSeconds,
+        payment, customerName, customerRating, cashToCollect, parcelSize, fragile, orderNumber, items, acceptSeconds, group,
       ];
 }
 
@@ -158,7 +194,19 @@ class ActiveMission extends Equatable {
     this.pausedAt,
     this.pausedBefore = Duration.zero,
     this.canReturn = false,
+    this.presentIds,
   });
+
+  /// Sortie de groupe : participants pointés présents au rendez-vous (`null` tant que non pointé).
+  final Set<String>? presentIds;
+
+  /// Participants présents, dans l'ordre de la sortie.
+  List<GroupParticipant> get present {
+    final g = offer.group;
+    final ids = presentIds;
+    if (g == null || ids == null) return const [];
+    return g.participants.where((p) => ids.contains(p.id)).toList();
+  }
 
   /// Après un échec de livraison : le retour du colis est possible (pas après un échec à la collecte).
   final bool canReturn;
@@ -204,6 +252,7 @@ class ActiveMission extends Equatable {
     bool clearPausedAt = false,
     Duration? pausedBefore,
     bool? canReturn,
+    Set<String>? presentIds,
   }) {
     return ActiveMission(
       offer: offer,
@@ -213,11 +262,12 @@ class ActiveMission extends Equatable {
       pausedAt: clearPausedAt ? null : (pausedAt ?? this.pausedAt),
       pausedBefore: pausedBefore ?? this.pausedBefore,
       canReturn: canReturn ?? this.canReturn,
+      presentIds: presentIds ?? this.presentIds,
     );
   }
 
   @override
-  List<Object?> get props => [offer, stage, arrivedAt, startedAt, pausedAt, pausedBefore, canReturn];
+  List<Object?> get props => [offer, stage, arrivedAt, startedAt, pausedAt, pausedBefore, canReturn, presentIds];
 }
 
 /// Journée du partenaire.
@@ -230,7 +280,14 @@ class DriverDay extends Equatable {
     required this.acceptanceRate,
     this.onlineSince,
     this.hotZone,
+    this.blockedReason,
   });
+
+  /// Mise hors ligne imposée (document expiré, espèces dues au-delà du plafond…) :
+  /// le partenaire ne peut pas repasser en ligne tant que ce n'est pas réglé.
+  final String? blockedReason;
+
+  bool get blocked => blockedReason != null;
 
   final bool online;
   final DateTime? onlineSince;
@@ -243,6 +300,7 @@ class DriverDay extends Equatable {
   final String? hotZone;
 
   DriverDay copyWith({bool? online, DateTime? onlineSince, int? earnings, int? missions, String? hotZone, bool clearHotZone = false}) => DriverDay(
+        blockedReason: blockedReason,
         online: online ?? this.online,
         onlineSince: onlineSince ?? this.onlineSince,
         earnings: earnings ?? this.earnings,
@@ -253,7 +311,7 @@ class DriverDay extends Equatable {
       );
 
   @override
-  List<Object?> get props => [online, onlineSince, earnings, missions, rating, acceptanceRate, hotZone];
+  List<Object?> get props => [online, onlineSince, earnings, missions, rating, acceptanceRate, hotZone, blockedReason];
 }
 
 /// Demande du passager de changer la destination en cours de course (60 s pour répondre).
