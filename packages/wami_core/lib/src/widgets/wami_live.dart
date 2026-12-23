@@ -8,7 +8,7 @@ import '../theme/wami_tokens.dart';
 
 /// Point « en direct » qui pulse.
 class LiveDot extends StatefulWidget {
-  const LiveDot({super.key, this.color = WamiColors.orangeLight});
+  const LiveDot({super.key, this.color = WamiColors.success});
   final Color color;
 
   @override
@@ -61,8 +61,8 @@ class StatusPill extends StatelessWidget {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
         child: Material(
-          color: context.isDark ? const Color(0xD609101F) : const Color(0xE6FFFFFF),
-          shape: StadiumBorder(side: BorderSide(color: context.wami.glassBorder)),
+          color: context.isDark ? const Color(0xD61C1C1E) : const Color(0xE6FFFFFF),
+          shape: StadiumBorder(side: BorderSide(color: context.wami.glassBorder, width: 0.5)),
           child: InkWell(
             onTap: onTap,
             child: Padding(
@@ -103,8 +103,7 @@ class WamiSheet extends StatelessWidget {
           padding: padding ?? const EdgeInsets.fromLTRB(18, 12, 18, 20),
           decoration: BoxDecoration(
             color: p.sheet,
-            border: Border(top: BorderSide(color: p.glassBorder)),
-            boxShadow: const [BoxShadow(color: Color(0x73000000), blurRadius: 40, offset: Offset(0, -20))],
+            boxShadow: const [BoxShadow(color: Color(0x24000000), blurRadius: 34, offset: Offset(0, -10))],
           ),
           child: SafeArea(
             top: false,

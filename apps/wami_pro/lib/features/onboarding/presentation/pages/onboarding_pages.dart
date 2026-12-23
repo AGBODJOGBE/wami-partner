@@ -214,9 +214,9 @@ class _DocumentsPageState extends State<DocumentsPage> {
 
   Color _tint(DocumentStatus s) => switch (s) {
         DocumentStatus.approved => WamiColors.success,
-        DocumentStatus.pending => WamiColors.glowHebergement,
+        DocumentStatus.pending => WamiColors.accent,
         DocumentStatus.rejected => WamiColors.danger,
-        DocumentStatus.missing => WamiColors.white,
+        DocumentStatus.missing => WamiColors.nuitLight,
       };
 }
 

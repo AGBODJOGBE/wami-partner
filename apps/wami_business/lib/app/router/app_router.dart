@@ -23,6 +23,11 @@ import '../../features/transport/presentation/pages/seat_pages.dart';
 import '../../shared/routes.dart';
 import '../session/session_cubit.dart';
 import 'establishment_scope.dart';
+import '../../features/events/domain/entities/event.dart';
+import '../../features/events/presentation/cubit/events_cubits.dart';
+import '../../features/events/presentation/pages/events_pages.dart';
+import '../../features/social/presentation/cubit/social_cubits.dart';
+import '../../features/social/presentation/pages/social_pages.dart';
 
 /// Navigation de WAMI Business.
 ///
@@ -67,9 +72,23 @@ class AppRouter {
       // ── Onglets ──
       StatefulShellRoute.indexedStack(
         builder: (_, __, shell) => BlocBuilder<EstablishmentCubit, EstablishmentState>(
-          buildWhen: (a, b) => a.current?.activity != b.current?.activity,
+          buildWhen: (a, b) => a.current?.activity != b.current?.activity || a.current?.myRole != b.current?.myRole,
           builder: (context, s) {
-            final family = s.current?.activity.family;
+            final e = s.current;
+            // Contrôleur d'entrée : le scan et rien d'autre (cahier des charges 4.1).
+            if (e != null && e.myRole.scanOnly) {
+              final fake = sl<AppConfig>().useFakeBackend;
+              return BlocProvider(
+                key: ValueKey('gate-${e.id}'),
+                create: (_) => sl<EventsCubit>()..load(e.id),
+                child: GatekeeperHomePage(
+                  memberName: fake ? 'Sena B.' : e.name,
+                  onLogout: _session.logout,
+                  onLeaveDemo: fake ? () => context.read<EstablishmentCubit>().viewAs(null) : null,
+                ),
+              );
+            }
+            final family = e?.activity.family;
             return WamiNavShell(
               navigationShell: shell,
               tabs: [
@@ -153,9 +172,16 @@ class AppRouter {
           StatefulShellBranch(routes: [
             GoRoute(
               path: BizRoutes.account,
-              builder: (_, __) => BlocProvider(
-                create: (_) => sl<AccountCubit>()..load(),
-                child: AccountPage(onLogout: _session.logout),
+              builder: (_, __) => EstablishmentScope(
+                builder: (context, e) => BlocProvider(
+                  create: (_) => sl<AccountCubit>()..load(),
+                  child: AccountPage(
+                    onLogout: _session.logout,
+                    role: e.myRole,
+                    activity: e.activity,
+                    onViewAs: sl<AppConfig>().useFakeBackend ? context.read<EstablishmentCubit>().viewAs : null,
+                  ),
+                ),
               ),
               routes: [
                 GoRoute(
@@ -174,6 +200,80 @@ class AppRouter {
               ],
             ),
           ]),
+        ],
+      ),
+
+      // ── v2 : page, publications, abonnés, réglages (plein écran) ──
+      ShellRoute(
+        builder: (context, __, child) => BlocProvider(create: (_) => sl<PublicationsCubit>()..load(_currentId(context)), child: child),
+        routes: [
+          GoRoute(
+            path: BizRoutes.publications,
+            builder: (_, __) => const PublicationsPage(),
+            routes: [
+              GoRoute(
+                path: 'new',
+                builder: (context, __) => NewPublicationPage(
+                  establishmentName: context.read<EstablishmentCubit>().state.current?.name ?? '',
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: BizRoutes.followers,
+        builder: (context, __) => BlocProvider(create: (_) => sl<FollowersCubit>()..load(_currentId(context)), child: const FollowersPage()),
+      ),
+      ShellRoute(
+        builder: (context, __, child) => BlocProvider(create: (_) => sl<PublicPageCubit>()..load(_currentId(context)), child: child),
+        routes: [
+          GoRoute(
+            path: BizRoutes.publicPage,
+            builder: (_, __) => const PublicPageEditorPage(),
+            routes: [GoRoute(path: 'preview', builder: (_, __) => const PublicPreviewPage())],
+          ),
+        ],
+      ),
+      GoRoute(path: BizRoutes.settings, builder: (_, __) => SettingsPage(theme: sl<WamiThemeController>())),
+
+      // ── v2 : organisateur ──
+      GoRoute(
+        path: BizRoutes.newEvent,
+        builder: (context, __) => BlocProvider(create: (_) => sl<EventsCubit>()..load(_currentId(context)), child: const EventEditorPage()),
+      ),
+      GoRoute(
+        path: BizRoutes.eventDetail,
+        builder: (_, s) => EventDetailPage(event: s.extra! as WamiEvent),
+        routes: [
+          GoRoute(
+            path: 'cancel',
+            builder: (context, s) => BlocProvider(
+              create: (_) => sl<EventsCubit>()..load(_currentId(context)),
+              child: CancelEventPage(event: s.extra! as WamiEvent),
+            ),
+          ),
+        ],
+      ),
+      // Entrée : la liste téléchargée et le scan partagent le même cubit.
+      ShellRoute(
+        builder: (_, __, child) => BlocProvider(create: (_) => sl<EntryCubit>(), child: child),
+        routes: [
+          GoRoute(
+            path: BizRoutes.entry,
+            builder: (_, s) => EntryPrepPage(event: s.extra as WamiEvent?),
+            routes: [GoRoute(path: 'scan', builder: (_, s) => ScanPage(event: s.extra! as WamiEvent))],
+          ),
+        ],
+      ),
+      ShellRoute(
+        builder: (_, __, child) => BlocProvider(create: (_) => sl<EntryCubit>(), child: child),
+        routes: [
+          GoRoute(
+            path: BizRoutes.gateEntry,
+            builder: (_, s) => EntryPrepPage(event: s.extra as WamiEvent?, scanRoute: BizRoutes.gateScan, showTeam: false),
+            routes: [GoRoute(path: 'scan', builder: (_, s) => ScanPage(event: s.extra! as WamiEvent))],
+          ),
         ],
       ),
     ],

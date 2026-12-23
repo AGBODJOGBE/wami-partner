@@ -79,6 +79,10 @@ class MissionsRepositoryImpl implements MissionsRepository {
   Future<Result<ActiveMission>> startReturn(String missionId) => guard(() => _remote.startReturn(missionId));
 
   @override
+  Future<Result<ActiveMission>> confirmBoarding(String missionId, Set<String> presentIds) =>
+      guard(() => _remote.confirmBoarding(missionId, presentIds));
+
+  @override
   Future<Result<void>> completeReturn(String missionId) => guard(() => _remote.completeReturn(missionId));
 
   @override

@@ -16,6 +16,9 @@ abstract final class Fmt {
   }
 
   /// 390 → « 6 h 30 ».
+  /// Nombre avec espace insécable des milliers (« 1 284 »).
+  static String thousands(int n) => fcfa(n, withUnit: false);
+
   static String duration(int minutes) {
     final h = minutes ~/ 60;
     final m = minutes % 60;

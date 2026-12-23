@@ -1,5 +1,16 @@
 import 'package:wami_core/wami_core.dart';
 
+import '../../features/social/data/datasources/social_data_sources.dart';
+import '../../features/social/data/repositories/social_repository_impl.dart';
+import '../../features/social/domain/repositories/social_repository.dart';
+import '../../features/social/domain/usecases/social_usecases.dart';
+import '../../features/social/presentation/cubit/social_cubits.dart';
+import '../../features/events/data/datasources/events_data_sources.dart';
+import '../../features/events/data/repositories/events_repository_impl.dart';
+import '../../features/events/domain/repositories/events_repository.dart';
+import '../../features/events/domain/usecases/events_usecases.dart';
+import '../../features/events/presentation/cubit/events_cubits.dart';
+
 import '../../features/account/data/datasources/account_data_sources.dart';
 import '../../features/account/data/repositories/account_repository_impl.dart';
 import '../../features/account/domain/repositories/account_repository.dart';
@@ -55,7 +66,9 @@ Future<void> configureDependencies(AppConfig config) async {
     ..registerSingleton<AppConfig>(config)
     ..registerLazySingleton(AuthInterceptor.new)
     ..registerLazySingleton(() => ApiClient(sl(), sl()))
-    ..registerLazySingleton(() => FakeBackend(sl()));
+    ..registerLazySingleton(() => FakeBackend(sl()))
+    // Mémorisation branchée dans main.dart (shared_preferences).
+    ..registerSingleton(WamiThemeController());
 
   final fake = config.useFakeBackend;
   _onboarding(fake);
@@ -67,6 +80,37 @@ Future<void> configureDependencies(AppConfig config) async {
   _finances(fake);
   _reviews(fake);
   _account(fake);
+  _social(fake);
+  _events(fake);
+}
+
+void _social(bool fake) {
+  sl
+    ..registerLazySingleton<SocialRemoteDataSource>(() => fake ? SocialFakeDataSource(sl()) : SocialApiDataSource(sl()))
+    ..registerLazySingleton<SocialRepository>(() => SocialRepositoryImpl(sl()))
+    ..registerLazySingleton(() => GetPublications(sl()))
+    ..registerLazySingleton(() => Publish(sl()))
+    ..registerLazySingleton(() => GetFollowers(sl()))
+    ..registerLazySingleton(() => GetPublicPage(sl()))
+    ..registerLazySingleton(() => SavePublicPage(sl()))
+    ..registerFactory(() => PublicationsCubit(sl(), sl()))
+    ..registerFactory(() => FollowersCubit(sl()))
+    ..registerFactory(() => PublicPageCubit(sl(), sl()));
+}
+
+void _events(bool fake) {
+  sl
+    ..registerLazySingleton<EventsRemoteDataSource>(() => fake ? EventsFakeDataSource(sl()) : EventsApiDataSource(sl()))
+    ..registerLazySingleton<EventsRepository>(() => EventsRepositoryImpl(sl()))
+    ..registerLazySingleton(() => GetEvents(sl()))
+    ..registerLazySingleton(() => SubmitEvent(sl()))
+    ..registerLazySingleton(() => WatchSales(sl()))
+    ..registerLazySingleton(() => DownloadEntryList(sl()))
+    ..registerLazySingleton(() => SyncEntries(sl()))
+    ..registerLazySingleton(() => RequestEventCancel(sl()))
+    ..registerFactory(() => EventsCubit(sl(), sl(), sl()))
+    ..registerFactory(() => SalesCubit(sl()))
+    ..registerFactory(() => EntryCubit(sl(), sl()));
 }
 
 void _onboarding(bool fake) {

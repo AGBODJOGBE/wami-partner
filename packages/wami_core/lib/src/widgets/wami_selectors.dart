@@ -25,19 +25,20 @@ class WamiChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.wami;
-    final fg = selected ? (context.isDark ? WamiColors.orangePeach : WamiColors.orangeDeep) : p.ink;
+    final fg = p.ink;
     final chip = Semantics(
       selected: selected,
       button: true,
       child: AnimatedContainer(
         duration: WamiMotion.fast,
-        height: 34,
-        padding: const EdgeInsets.symmetric(horizontal: 13),
+        height: 38,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          color: selected ? WamiColors.orange.withValues(alpha: 0.18) : p.glass,
+          color: selected ? WamiColors.accent.withValues(alpha: 0.1) : p.card,
           borderRadius: BorderRadius.circular(WamiRadius.pill),
           border: Border.all(
-            color: selected ? WamiColors.orangeLight.withValues(alpha: 0.65) : p.glassBorder,
+            color: selected ? WamiColors.accent : p.border,
+            width: 1.5,
           ),
         ),
         child: Row(
@@ -48,7 +49,7 @@ class WamiChip extends StatelessWidget {
               Icon(icon, size: 15, color: selected ? fg : p.orangeStrong),
               const SizedBox(width: 6),
             ],
-            Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: fg)),
+            Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: fg)),
           ],
         ),
       ),
@@ -99,12 +100,8 @@ class WamiSegmented<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.wami;
     return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: p.glass,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: p.glassBorder),
-      ),
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(color: p.glassFill, borderRadius: BorderRadius.circular(18)),
       child: Row(
         children: [
           for (final (v, label) in options)
@@ -116,26 +113,19 @@ class WamiSegmented<T> extends StatelessWidget {
                   onTap: () => onChanged(v),
                   child: AnimatedContainer(
                     duration: WamiMotion.base,
-                    height: 38,
+                    height: 34,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      gradient: v == value
-                          ? LinearGradient(colors: [
-                              WamiColors.orangeLight.withValues(alpha: 0.35),
-                              WamiColors.orangeDeep.withValues(alpha: 0.35),
-                            ])
-                          : null,
-                      border: v == value
-                          ? Border.all(color: WamiColors.orangeLight.withValues(alpha: 0.6))
-                          : null,
+                      borderRadius: BorderRadius.circular(16),
+                      color: v == value ? p.card : Colors.transparent,
+                      boxShadow: v == value ? [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 8, offset: const Offset(0, 2))] : null,
                     ),
                     child: Text(
                       label,
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: v == value ? (context.isDark ? WamiColors.white : WamiColors.orangeDeep) : p.inkMuted,
+                        color: p.ink,
                       ),
                     ),
                   ),
@@ -165,19 +155,23 @@ class WamiToggle extends StatelessWidget {
         onTap: () => onChanged(!value),
         child: AnimatedContainer(
           duration: WamiMotion.base,
-          width: 46,
-          height: 28,
-          padding: const EdgeInsets.all(4),
+          width: 51,
+          height: 31,
+          padding: const EdgeInsets.all(2),
           alignment: value ? Alignment.centerRight : Alignment.centerLeft,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            gradient: value ? WamiEffects.ctaGradient : null,
-            color: value ? null : context.wami.ink.withValues(alpha: 0.14),
-            boxShadow: value ? [BoxShadow(color: WamiColors.orange.withValues(alpha: 0.5), blurRadius: 12)] : null,
+            borderRadius: BorderRadius.circular(16),
+            color: value ? WamiColors.success : context.wami.glassFill,
           ),
           child: const SizedBox.square(
-            dimension: 20,
-            child: DecoratedBox(decoration: BoxDecoration(color: WamiColors.white, shape: BoxShape.circle)),
+            dimension: 27,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: WamiColors.white,
+                shape: BoxShape.circle,
+                boxShadow: [BoxShadow(color: Color(0x40000000), blurRadius: 4, offset: Offset(0, 2))],
+              ),
+            ),
           ),
         ),
       ),
@@ -259,12 +253,8 @@ class WamiOptionTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            gradient: selected ? WamiEffects.selectedGradient : null,
-            color: selected ? null : p.glass,
-            border: Border.all(
-              color: selected ? WamiColors.orangeLight.withValues(alpha: 0.85) : p.glassBorder,
-            ),
-            boxShadow: selected ? [BoxShadow(color: WamiColors.orange.withValues(alpha: 0.16), blurRadius: 22)] : null,
+            color: selected ? WamiColors.accent.withValues(alpha: 0.08) : p.card,
+            border: Border.all(color: selected ? WamiColors.accent : p.border, width: 1.5),
           ),
           child: Row(
             children: [

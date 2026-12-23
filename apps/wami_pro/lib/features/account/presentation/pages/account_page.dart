@@ -3,12 +3,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wami_core/wami_core.dart';
 
-import '../../../../shared/pro_accent.dart';
 import '../../../../shared/routes.dart';
 import '../../domain/entities/partner_account.dart';
 import '../cubit/account_cubit.dart';
 
-/// Onglet Compte : véhicule, documents à jour, préférences de missions.
+/// Onglet Compte (v2) : profil, véhicule, documents, qualité, préférences de missions,
+/// réglages, aide et sécurité.
 class AccountPage extends StatelessWidget {
   const AccountPage({super.key, required this.onLogout});
 
@@ -24,104 +24,92 @@ class AccountPage extends StatelessWidget {
       builder: (context, s) {
         final a = s.account;
         final cubit = context.read<AccountCubit>();
-        return WamiBackground(
-          glow: ProAccent.glow,
-          child: SafeArea(
-            bottom: false,
-            child: a == null
-                ? const WamiLoading()
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(WamiSpace.screen, 12, WamiSpace.screen, 110),
-                    children: [
-                      Row(children: [
-                        WamiAvatar(initials: Fmt.initials(a.name.replaceAll(RegExp(r'[\[\]]'), '')), size: 56),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(a.name, style: t.titleMedium),
-                            Text('${a.role} · depuis ${a.memberSince}', style: t.bodySmall),
-                          ]),
-                        ),
-                      ]),
-                      const SizedBox(height: 16),
-                      GlassCard(
-                        child: ListRow(
-                          title: a.vehicle,
-                          subtitle: a.plate,
-                          icon: Icons.two_wheeler_rounded,
-                          iconColor: ProAccent.glow,
-                          trailing: TextButton(onPressed: () {}, child: const Text('Changer')),
-                        ),
+        final toRenew = a?.compliance.where((c) => c.state != ComplianceState.ok).toList() ?? const <ComplianceItem>[];
+        return WamiScreen(
+          title: 'Compte',
+          showBack: false,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+          body: a == null
+              ? const SizedBox(height: 300, child: WamiLoading())
+              : Gap(children: [
+                  GlassCard(
+                    onTap: () => context.push(ProRoutes.profile),
+                    child: Row(children: [
+                      WamiAvatar(initials: Fmt.initials(a.name.replaceAll(RegExp(r'[\[\]]'), '')), size: 60),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(a.name, style: t.titleLarge),
+                          Text('${a.role} · depuis ${a.memberSince}', style: t.bodySmall),
+                        ]),
                       ),
-                      const SizedBox(height: 14),
-                      const SectionLabel('Documents'),
-                      const SizedBox(height: 6),
-                      GlassGroup(children: [
-                        for (final c in a.compliance)
-                          ListRow(
-                            title: c.label,
-                            subtitle: c.daysLeft == null ? null : 'Expire dans ${c.daysLeft} jours',
-                            icon: Icons.description_outlined,
-                            iconColor: _color(c.state),
-                            trailing: WamiTag(_label(c.state), tint: _color(c.state)),
-                          ),
-                      ]),
-                      const SizedBox(height: 14),
-                      const SectionLabel('Préférences'),
-                      const SizedBox(height: 6),
-                      GlassGroup(children: [
-                        ToggleRow(
-                          title: 'Recevoir aussi des livraisons',
-                          value: a.preferences.acceptDeliveries,
-                          onChanged: (v) => cubit.updatePreferences((p) => p.copyWith(acceptDeliveries: v)),
-                        ),
-                        ToggleRow(
-                          title: 'Accepter les paiements en espèces',
-                          value: a.preferences.acceptCash,
-                          onChanged: (v) => cubit.updatePreferences((p) => p.copyWith(acceptCash: v)),
-                        ),
-                        ToggleRow(
-                          title: 'Courses longues (hors ville)',
-                          value: a.preferences.longTrips,
-                          onChanged: (v) => cubit.updatePreferences((p) => p.copyWith(longTrips: v)),
-                        ),
-                      ]),
-                      const SizedBox(height: 14),
-                      GlassGroup(children: [
-                        ListRow(title: 'Mon profil', icon: Icons.person_outline_rounded, onTap: () => context.push(ProRoutes.profile)),
-                        ListRow(title: 'Mes véhicules', icon: Icons.directions_car_outlined, onTap: () => context.push(ProRoutes.vehicles)),
-                        ListRow(title: 'Historique', icon: Icons.history_rounded, onTap: () => context.push(ProRoutes.history)),
-                        ListRow(title: 'Trajets programmés', icon: Icons.alt_route_rounded, onTap: () => context.push(ProRoutes.intercity)),
-                        ListRow(title: 'Parrainage', icon: Icons.group_add_outlined, onTap: () => context.push(ProRoutes.referrals)),
-                        ListRow(title: 'Notifications', icon: Icons.notifications_none_rounded, onTap: () => context.push(ProRoutes.notifications)),
-                        ListRow(title: 'Bonus', icon: Icons.card_giftcard_rounded, onTap: () => context.push(ProRoutes.bonus)),
-                        ListRow(title: 'Mon contrat de véhicule', icon: Icons.assignment_outlined, onTap: () => context.push(ProRoutes.contract)),
-                        ListRow(title: 'Changer mon mot de passe', icon: Icons.lock_outline_rounded, onTap: () => context.push(ProRoutes.password)),
-                      ]),
-                      const SizedBox(height: 14),
-                      GlassGroup(children: [
-                        ListRow(title: 'Assistance partenaires', icon: Icons.support_agent_rounded, onTap: () {}),
-                        ListRow(title: 'Se déconnecter', icon: Icons.logout_rounded, iconColor: context.wami.danger, onTap: onLogout),
-                      ]),
+                      Icon(Icons.chevron_right_rounded, color: context.wami.inkMuted),
+                    ]),
+                  ),
+                  GlassGroup(children: [
+                    ListRow(
+                      title: a.vehicle,
+                      subtitle: a.plate,
+                      icon: Icons.two_wheeler_rounded,
+                      iconColor: WamiColors.accent,
+                      onTap: () => context.push(ProRoutes.vehicles),
+                    ),
+                    ListRow(
+                      title: 'Documents',
+                      subtitle: toRenew.isEmpty
+                          ? 'Tous à jour'
+                          : toRenew.map((c) => c.daysLeft == null ? c.label : '${c.label} : ${c.daysLeft} j').join(' · '),
+                      icon: Icons.description_outlined,
+                      iconColor: toRenew.isEmpty ? null : WamiColors.accent,
+                      trailing: toRenew.isEmpty ? null : WamiTag('${toRenew.length}'),
+                      onTap: () => context.push(ProRoutes.accountDocuments),
+                    ),
+                    ListRow(title: 'Qualité', subtitle: 'Note, acceptation, avis', icon: Icons.emoji_events_outlined, onTap: () => context.push(ProRoutes.performance)),
+                    ListRow(title: 'Mon contrat de véhicule', subtitle: 'Financement WAMI-CO', icon: Icons.assignment_outlined, onTap: () => context.push(ProRoutes.contract)),
+                  ]),
+                  GlassGroup(
+                    header: 'Missions',
+                    children: [
+                      ToggleRow(
+                        title: 'Recevoir aussi des livraisons',
+                        value: a.preferences.acceptDeliveries,
+                        onChanged: (v) => cubit.updatePreferences((p) => p.copyWith(acceptDeliveries: v)),
+                      ),
+                      ToggleRow(
+                        title: 'Accepter les paiements en espèces',
+                        value: a.preferences.acceptCash,
+                        onChanged: (v) => cubit.updatePreferences((p) => p.copyWith(acceptCash: v)),
+                      ),
+                      ToggleRow(
+                        title: 'Courses longues (hors ville)',
+                        value: a.preferences.longTrips,
+                        onChanged: (v) => cubit.updatePreferences((p) => p.copyWith(longTrips: v)),
+                      ),
                     ],
                   ),
-          ),
+                  GlassGroup(children: [
+                    ListRow(title: 'Historique', icon: Icons.history_rounded, onTap: () => context.push(ProRoutes.history)),
+                    ListRow(title: 'Trajets programmés', subtitle: 'Interurbains et quotidiens', icon: Icons.alt_route_rounded, onTap: () => context.push(ProRoutes.intercity)),
+                    ListRow(title: 'Bonus', icon: Icons.card_giftcard_rounded, onTap: () => context.push(ProRoutes.bonus)),
+                    ListRow(title: 'Parrainage', icon: Icons.group_add_outlined, onTap: () => context.push(ProRoutes.referrals)),
+                    ListRow(title: 'Notifications', icon: Icons.notifications_none_rounded, onTap: () => context.push(ProRoutes.notifications)),
+                  ]),
+                  GlassGroup(children: [
+                    ListRow(title: 'Réglages', subtitle: 'Navigation, sons, affichage', icon: Icons.settings_outlined, onTap: () => context.push(ProRoutes.settings)),
+                    ListRow(title: 'Aide et sécurité', subtitle: 'Urgence, assistance, questions', icon: Icons.support_agent_rounded, onTap: () => context.push(ProRoutes.help)),
+                    ListRow(title: 'Changer mon mot de passe', icon: Icons.lock_outline_rounded, onTap: () => context.push(ProRoutes.password)),
+                  ]),
+                  Center(
+                    child: TextButton(
+                      onPressed: onLogout,
+                      child: Text('Se déconnecter', style: TextStyle(color: context.wami.danger, fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                ]),
         );
       },
     );
   }
-
-  Color _color(ComplianceState s) => switch (s) {
-        ComplianceState.ok => WamiColors.success,
-        ComplianceState.expiringSoon => WamiColors.glowHebergement,
-        ComplianceState.expired => WamiColors.danger,
-      };
-
-  String _label(ComplianceState s) => switch (s) {
-        ComplianceState.ok => 'À jour',
-        ComplianceState.expiringSoon => 'Renouveler',
-        ComplianceState.expired => 'Expiré',
-      };
 }
 
 /// Changement de mot de passe, ouvert depuis l'onglet Compte.
@@ -153,7 +141,6 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
       builder: (context, s) {
         return WamiScreen(
           title: 'Mot de passe',
-          glow: ProAccent.glow,
           body: Gap(
             children: [
               WamiTextField(hint: 'Mot de passe actuel', controller: _current, obscureText: true, icon: Icons.lock_outline_rounded),

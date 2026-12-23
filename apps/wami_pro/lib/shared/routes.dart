@@ -25,7 +25,7 @@ abstract final class ProRoutes {
   static const referrals = '/account/referrals';
   static const profile = '/account/profile';
   static const intercity = '/account/intercity';
-  static const transfer = '/earnings/transfer';
+  static const transfer = '/wallet/transfer';
   static const chat = '/mission/chat';
   static const directRide = '/missions/direct';
 
@@ -35,6 +35,20 @@ abstract final class ProRoutes {
   static const summary = '/mission/summary';
 
   // Sous-pages.
-  static const wallet = '/earnings/wallet';
   static const performance = '/earnings/performance';
+
+  // Portefeuille (onglet).
+  static const wallet = '/wallet';
+  static const withdraw = '/wallet/withdraw';
+  static const topUp = '/wallet/topup';
+
+  // Compte (v2).
+  static const accountDocuments = '/account/documents';
+  static const accountDocumentCapture = '/account/documents/capture';
+  static const settings = '/account/settings';
+  static const help = '/account/help';
+
+  // Sécurité (plein écran).
+  static const urgency = '/urgency';
+  static const reportPassenger = '/report';
 }

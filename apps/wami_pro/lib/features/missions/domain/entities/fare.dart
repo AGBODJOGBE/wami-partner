@@ -10,7 +10,7 @@ class FarePolicy extends Equatable {
     this.waitingRatePerMinute = 50,
     this.pauseBilled = true,
     this.pauseRatePerMinute = 25,
-    this.commissionRate = 0.15,
+    this.commissionRate = 0.10,
     this.noShowCancelSeconds = 300,
   });
 
@@ -53,6 +53,7 @@ class MissionReceipt extends Equatable {
     required this.commission,
     required this.payment,
     this.cashCollected = 0,
+    this.shares = const [],
   });
 
   /// Calcul à partir de la mission et des règles (le serveur reste la référence).
@@ -68,6 +69,23 @@ class MissionReceipt extends Equatable {
       commission: policy.commission(total),
       payment: m.offer.payment,
       cashCollected: m.offer.cashToCollect,
+    ).withGroupShares(m);
+  }
+
+  /// Sortie de groupe : ajoute la part de chaque présent (le serveur ne la renvoie pas encore).
+  MissionReceipt withGroupShares(ActiveMission m) {
+    if (m.offer.group == null || shares.isNotEmpty) return this;
+    final present = m.present;
+    if (present.isEmpty) return this;
+    return MissionReceipt(
+      kind: kind,
+      clientPrice: clientPrice,
+      waitingFee: waitingFee,
+      pauseFee: pauseFee,
+      commission: commission,
+      payment: payment,
+      cashCollected: cashCollected,
+      shares: GroupShare.split(total, present),
     );
   }
 
@@ -81,6 +99,9 @@ class MissionReceipt extends Equatable {
   /// Somme encaissée pour l'expéditeur (reversée par WAMI).
   final int cashCollected;
 
+  /// Sortie de groupe : part de chaque présent (vide pour une course classique).
+  final List<GroupShare> shares;
+
   int get total => clientPrice + waitingFee + pauseFee;
   int get net => total - commission;
 
@@ -88,7 +109,38 @@ class MissionReceipt extends Equatable {
   bool get commissionDueFromPartner => payment == PaymentMode.cash;
 
   @override
-  List<Object?> get props => [kind, clientPrice, waitingFee, pauseFee, commission, payment, cashCollected];
+  List<Object?> get props => [kind, clientPrice, waitingFee, pauseFee, commission, payment, cashCollected, shares];
+}
+
+/// Part d'un participant présent dans une sortie de groupe.
+class GroupShare extends Equatable {
+  const GroupShare({required this.participantId, required this.name, required this.amount, this.organizer = false});
+  final String participantId;
+  final String name;
+  final int amount;
+  final bool organizer;
+
+  /// Partage entre les présents (RG-22) : chacun paie sa part arrondie aux 50 F inférieurs,
+  /// l'organisateur paie le reste (RG-27, à valider). Un absent ne paie rien (RG-24).
+  static List<GroupShare> split(int total, List<GroupParticipant> present) {
+    if (present.isEmpty) return const [];
+    final each = (total ~/ present.length) ~/ 50 * 50;
+    var payer = present.indexWhere((p) => p.organizer);
+    if (payer < 0) payer = 0;
+    final rest = total - each * (present.length - 1);
+    return [
+      for (var i = 0; i < present.length; i++)
+        GroupShare(
+          participantId: present[i].id,
+          name: present[i].firstName,
+          amount: i == payer ? rest : each,
+          organizer: present[i].organizer,
+        ),
+    ];
+  }
+
+  @override
+  List<Object?> get props => [participantId, name, amount, organizer];
 }
 
 /// Liste de contrôle à la collecte d'une livraison.

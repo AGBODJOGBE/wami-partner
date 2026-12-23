@@ -41,6 +41,26 @@ class WithdrawEarnings implements UseCase<PartnerWallet, WithdrawParams> {
   }
 }
 
+class TopUpParams {
+  const TopUpParams({required this.amount, required this.operator});
+  final int amount;
+  final MobileMoneyOperator operator;
+}
+
+/// Recharge du compte Pro par Mobile Money. Minimum à valider (100 F proposé).
+class TopUpWallet implements UseCase<PartnerWallet, TopUpParams> {
+  const TopUpWallet(this._repo);
+  final EarningsRepository _repo;
+
+  static const minimum = 100;
+
+  @override
+  Future<Result<PartnerWallet>> call(TopUpParams p) async {
+    if (p.amount < minimum) return Err(ValidationFailure('Recharge minimum : ${Fmt.fcfa(minimum)}.'));
+    return _repo.topUp(p.amount, p.operator);
+  }
+}
+
 class GetPerformance implements UseCase<Performance, NoParams> {
   const GetPerformance(this._repo);
   final EarningsRepository _repo;

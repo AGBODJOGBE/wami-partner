@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../theme/wami_colors.dart';
 import '../theme/wami_palette.dart';
 
-/// Fond futuriste : nuit profonde + deux lueurs radiales (haut droite, bas gauche).
-/// La lueur principale prend la couleur de l'univers du service.
+/// Fond des écrans. En v2, fond uni (blanc ou noir) : les lueurs de la v1 sont
+/// retirées. Les paramètres `glow` restent acceptés pour ne pas casser le code existant.
 class WamiBackground extends StatelessWidget {
   const WamiBackground({
     super.key,
@@ -19,39 +19,6 @@ class WamiBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = context.isDark;
-    return DecoratedBox(
-      decoration: BoxDecoration(color: context.wami.surface),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(1.1, -1.1),
-                  radius: 1.25,
-                  colors: [glow.withValues(alpha: dark ? 0.28 : 0.14), glow.withValues(alpha: 0)],
-                ),
-              ),
-            ),
-          ),
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(-1.2, 1.1),
-                  radius: 1.0,
-                  colors: [
-                    secondaryGlow.withValues(alpha: dark ? 0.22 : 0.10),
-                    secondaryGlow.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Positioned.fill(child: child),
-        ],
-      ),
-    );
+    return ColoredBox(color: context.wami.surface, child: child);
   }
 }

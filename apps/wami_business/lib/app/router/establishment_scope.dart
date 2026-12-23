@@ -17,7 +17,14 @@ import '../../features/restaurant/presentation/pages/orders_board_page.dart';
 import '../../features/transport/presentation/cubit/transport_cubits.dart';
 import '../../features/transport/presentation/pages/departures_page.dart';
 import '../../features/transport/presentation/pages/lines_page.dart';
+import '../../features/events/domain/entities/event.dart';
+import '../../features/events/presentation/cubit/events_cubits.dart';
+import '../../features/events/presentation/pages/events_pages.dart';
+import '../../features/social/presentation/cubit/social_cubits.dart';
+import '../../features/social/presentation/pages/social_pages.dart';
 import '../../shared/business_activity.dart';
+import '../../shared/data_state.dart';
+import '../../shared/restricted_view.dart';
 
 /// Construit un onglet pour l'établissement courant.
 ///
@@ -52,7 +59,31 @@ Widget buildActivityTab(Establishment e) => switch (e.activity.family) {
       ActivityFamily.lodging => BlocProvider(create: (_) => sl<PlanningCubit>()..load(e.id), child: const PlanningPage()),
       ActivityFamily.rental => BlocProvider(create: (_) => sl<VisitsCubit>()..load(e.id), child: const VisitsPage()),
       ActivityFamily.transport => BlocProvider(create: (_) => sl<DeparturesCubit>()..load(e.id), child: const DeparturesPage()),
+      ActivityFamily.leisure => BlocProvider(create: (_) => sl<PublicationsCubit>()..load(e.id), child: const PublicationsPage(asTab: true)),
+      ActivityFamily.events => BlocProvider(create: (_) => sl<EventsCubit>()..load(e.id), child: const _SalesTab()),
     };
+
+/// Organisateur : suit en direct le premier événement en vente.
+class _SalesTab extends StatelessWidget {
+  const _SalesTab();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<EventsCubit, DataState<List<WamiEvent>>>(
+      builder: (context, s) {
+        final events = s.data;
+        if (events == null) return const Scaffold(body: WamiLoading());
+        final live = events.where((e) => e.status == EventStatus.onSale).toList();
+        if (live.isEmpty) return SalesPage(events: live);
+        return BlocProvider(
+          key: ValueKey(live.first.id),
+          create: (_) => sl<SalesCubit>()..watch(live.first.id),
+          child: SalesPage(events: live),
+        );
+      },
+    );
+  }
+}
 
 /// Onglet « Offre » : menu, chambres, biens ou lignes.
 Widget buildOfferTab(Establishment e) => switch (e.activity.family) {
@@ -60,15 +91,21 @@ Widget buildOfferTab(Establishment e) => switch (e.activity.family) {
       ActivityFamily.lodging => BlocProvider(create: (_) => sl<RoomTypesCubit>()..load(e.id), child: RoomTypesPage(establishmentId: e.id)),
       ActivityFamily.rental => BlocProvider(create: (_) => sl<ListingsCubit>()..load(e.id), child: ListingsPage(establishmentId: e.id)),
       ActivityFamily.transport => BlocProvider(create: (_) => sl<LinesCubit>()..load(e.id), child: LinesPage(establishmentId: e.id)),
+      ActivityFamily.leisure => BlocProvider(create: (_) => sl<PublicPageCubit>()..load(e.id), child: const PublicPageEditorPage(asTab: true)),
+      ActivityFamily.events => BlocProvider(create: (_) => sl<EventsCubit>()..load(e.id), child: const EventsPage()),
     };
 
-Widget buildFinancesTab(Establishment e) =>
-    BlocProvider(create: (_) => sl<FinancesCubit>()..load(e.id), child: FinancesPage(establishmentId: e.id));
+/// Finances : titulaire seulement (cahier des charges 4.1).
+Widget buildFinancesTab(Establishment e) => e.myRole.seesFinances
+    ? BlocProvider(create: (_) => sl<FinancesCubit>()..load(e.id), child: FinancesPage(establishmentId: e.id))
+    : RestrictedView(title: 'Finances', role: e.myRole);
 
 IconData activityIcon(ActivityFamily? f) => switch (f) {
       ActivityFamily.food => Icons.receipt_long_rounded,
       ActivityFamily.lodging => Icons.calendar_month_rounded,
       ActivityFamily.rental => Icons.event_available_rounded,
       ActivityFamily.transport => Icons.directions_bus_rounded,
+      ActivityFamily.leisure => Icons.photo_library_outlined,
+      ActivityFamily.events => Icons.show_chart_rounded,
       null => Icons.inbox_rounded,
     };

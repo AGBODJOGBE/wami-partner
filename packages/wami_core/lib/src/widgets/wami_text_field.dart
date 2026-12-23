@@ -17,8 +17,11 @@ class WamiTextField extends StatelessWidget {
     this.label,
     this.initialValue,
     this.obscureText = false,
+    this.maxLines = 1,
   });
 
+  /// Plusieurs lignes pour un commentaire (1 par défaut).
+  final int maxLines;
   final String hint;
   final TextEditingController? controller;
   final IconData? icon;
@@ -36,6 +39,7 @@ class WamiTextField extends StatelessWidget {
     final p = context.wami;
     return TextFormField(
       obscureText: obscureText,
+      maxLines: obscureText ? 1 : maxLines,
       controller: controller,
       initialValue: controller == null ? initialValue : null,
       autofocus: autofocus,

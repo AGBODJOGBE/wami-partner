@@ -83,11 +83,17 @@ class _WamiProAppState extends State<WamiProApp> {
           }
           if (s.phase == SessionPhase.signedOut) missions.add(const MissionsReset());
         },
-        child: MaterialApp.router(
-          title: 'WAMI Pro',
-          debugShowCheckedModeBanner: false,
-          theme: WamiTheme.dark(),
-          routerConfig: _router.config,
+        // Thème v2 : clair le jour, sombre la nuit par défaut (Compte › Réglages).
+        child: ListenableBuilder(
+          listenable: sl<WamiThemeController>(),
+          builder: (context, _) => MaterialApp.router(
+            title: 'WAMI Pro',
+            debugShowCheckedModeBanner: false,
+            theme: WamiTheme.light(),
+            darkTheme: WamiTheme.dark(),
+            themeMode: sl<WamiThemeController>().themeMode,
+            routerConfig: _router.config,
+          ),
         ),
       ),
     );

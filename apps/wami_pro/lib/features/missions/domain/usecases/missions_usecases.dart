@@ -71,6 +71,26 @@ class DeclineMission implements UseCase<void, String> {
   Future<Result<void>> call(String id) => _repo.decline(id);
 }
 
+class BoardingParams {
+  const BoardingParams({required this.missionId, required this.presentIds});
+  final String missionId;
+  final Set<String> presentIds;
+}
+
+/// Règle : au moins un participant présent (sinon la sortie est annulée comme client absent).
+class ConfirmBoarding implements UseCase<ActiveMission, BoardingParams> {
+  const ConfirmBoarding(this._repo);
+  final MissionsRepository _repo;
+
+  @override
+  Future<Result<ActiveMission>> call(BoardingParams p) async {
+    if (p.presentIds.isEmpty) {
+      return const Err(ValidationFailure('Personne n’est présent : utilisez « Client absent ».'));
+    }
+    return _repo.confirmBoarding(p.missionId, p.presentIds);
+  }
+}
+
 class MarkArrived implements UseCase<ActiveMission, String> {
   const MarkArrived(this._repo);
   final MissionsRepository _repo;

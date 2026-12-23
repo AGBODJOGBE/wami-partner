@@ -64,6 +64,16 @@ class WalletMovement extends Equatable {
   List<Object?> get props => [label, date, amount];
 }
 
+/// Opérateurs Mobile Money acceptés (RG-48).
+enum MobileMoneyOperator {
+  mtn('MTN MoMo'),
+  moov('Moov Money'),
+  celtiis('Celtiis Cash');
+
+  const MobileMoneyOperator(this.label);
+  final String label;
+}
+
 class PartnerWallet extends Equatable {
   const PartnerWallet({
     required this.available,
@@ -82,6 +92,11 @@ class PartnerWallet extends Equatable {
   final List<WalletMovement> movements;
 
   int get withdrawable => (available - cashCommissionDue).clamp(0, available);
+
+  /// Au-delà, le partenaire est mis hors ligne jusqu'au règlement (montant à fixer, cahier des charges 6.6).
+  static const cashCeiling = 10000;
+
+  bool get overCeiling => cashCommissionDue > cashCeiling;
 
   @override
   List<Object?> get props => [available, cashCommissionDue, payoutMethod, payoutSchedule, movements];

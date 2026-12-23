@@ -36,6 +36,11 @@ import '../../features/vehicles/domain/repositories/vehicles_repository.dart';
 import '../../features/vehicles/domain/usecases/vehicles_usecases.dart';
 import '../../features/vehicles/presentation/cubit/vehicles_cubit.dart';
 import '../../shared/local_store.dart';
+import '../../features/safety/data/datasources/safety_data_sources.dart';
+import '../../features/safety/data/repositories/safety_repository_impl.dart';
+import '../../features/safety/domain/repositories/safety_repository.dart';
+import '../../features/safety/domain/usecases/safety_usecases.dart';
+import '../../features/safety/presentation/cubit/safety_cubit.dart';
 import '../../features/bonus/data/datasources/bonus_data_sources.dart';
 import '../../features/bonus/data/repositories/bonus_repository_impl.dart';
 import '../../features/bonus/domain/repositories/bonus_repository.dart';
@@ -91,10 +96,19 @@ Future<void> configureDependencies(AppConfig config) async {
     ..registerLazySingleton(() => RealtimeClient(sl(), sl()));
   sl<SessionStore>().onCleared = sl<RealtimeClient>().disconnect;
 
+  // Thème clair, sombre ou automatique la nuit, mémorisé sur l'appareil.
+  final store = sl<LocalStore>();
+  final saved = await store.read('theme');
+  sl.registerSingleton(WamiThemeController(
+    initial: WamiDisplayMode.parse(saved),
+    onChanged: (m) => store.write('theme', m.name),
+  ));
+
   final fake = config.useFakeBackend;
   _onboarding(fake);
   _missions(fake);
   _earnings(fake);
+  _safety(fake);
   _account(fake);
   _bonus(fake);
   _contract(fake);
@@ -169,6 +183,7 @@ void _missions(bool fake) {
     ..registerLazySingleton(() => AcceptMission(sl()))
     ..registerLazySingleton(() => DeclineMission(sl()))
     ..registerLazySingleton(() => MarkArrived(sl()))
+    ..registerLazySingleton(() => ConfirmBoarding(sl()))
     ..registerLazySingleton(() => StartTrip(sl()))
     ..registerLazySingleton(() => TogglePause(sl()))
     ..registerLazySingleton(() => CompleteTrip(sl()))
@@ -201,8 +216,20 @@ void _missions(bool fake) {
         confirmPickup: sl(),
         handover: sl(),
         rate: sl(),
+        confirmBoarding: sl(),
       ),
     );
+}
+
+void _safety(bool fake) {
+  sl
+    ..registerLazySingleton<SafetyRemoteDataSource>(
+      () => fake ? SafetyFakeDataSource(sl()) : SafetyApiDataSource(sl(), sl()),
+    )
+    ..registerLazySingleton<SafetyRepository>(() => SafetyRepositoryImpl(sl()))
+    ..registerLazySingleton(() => SendSos(sl()))
+    ..registerLazySingleton(() => ReportPassenger(sl()))
+    ..registerFactory(() => SafetyCubit(sl(), sl()));
 }
 
 void _earnings(bool fake) {
@@ -214,11 +241,12 @@ void _earnings(bool fake) {
     ..registerLazySingleton(() => GetEarnings(sl()))
     ..registerLazySingleton(() => GetPartnerWallet(sl()))
     ..registerLazySingleton(() => WithdrawEarnings(sl()))
+    ..registerLazySingleton(() => TopUpWallet(sl()))
     ..registerLazySingleton(() => GetPerformance(sl()))
     ..registerLazySingleton(() => TransferMoney(sl()))
     ..registerFactory(() => TransferCubit(sl(), sl()))
     ..registerFactory(() => EarningsCubit(sl()))
-    ..registerFactory(() => PartnerWalletCubit(sl(), sl()))
+    ..registerFactory(() => PartnerWalletCubit(sl(), sl(), sl()))
     ..registerFactory(() => PerformanceCubit(sl()));
 }
 

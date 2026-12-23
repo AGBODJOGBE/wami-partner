@@ -9,8 +9,8 @@ import '../cubit/history_cubit.dart';
 Color _tint(HistoryOutcome o) => switch (o) {
       HistoryOutcome.done => WamiColors.success,
       HistoryOutcome.cancelled => WamiColors.danger,
-      HistoryOutcome.failed => WamiColors.glowHebergement,
-      HistoryOutcome.inProgress => WamiColors.white,
+      HistoryOutcome.failed => WamiColors.accent,
+      HistoryOutcome.inProgress => WamiColors.nuitLight,
     };
 
 /// Historique des courses et des livraisons, avec filtre sur le résultat.

@@ -24,6 +24,8 @@ abstract interface class MissionsRepository {
 
   /// Démarrage d'une course (le serveur n'attend pas de code du client).
   Future<Result<ActiveMission>> start(String missionId, String customerCode);
+  /// Sortie de groupe : participants présents au point de rendez-vous (le prix est partagé entre eux).
+  Future<Result<ActiveMission>> confirmBoarding(String missionId, Set<String> presentIds);
   Future<Result<ActiveMission>> pause(String missionId);
   Future<Result<ActiveMission>> resume(String missionId);
 

@@ -3,33 +3,48 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wami_core/wami_core.dart';
 
 import '../../../../shared/data_state.dart';
+import '../../../../shared/team_role.dart';
 import '../../domain/entities/establishment.dart';
 import '../../domain/usecases/establishments_usecases.dart';
 
 class EstablishmentState extends Equatable {
-  const EstablishmentState({this.status = LoadStatus.idle, this.items = const [], this.currentId, this.failure});
+  const EstablishmentState({this.status = LoadStatus.idle, this.items = const [], this.currentId, this.failure, this.roleOverride});
   final LoadStatus status;
   final List<Establishment> items;
   final String? currentId;
   final Failure? failure;
 
+  /// Démo (faux backend) : voir l'app avec un autre rôle (gérant, contrôleur d'entrée).
+  final TeamRole? roleOverride;
+
   Establishment? get current {
+    Establishment? found;
     for (final e in items) {
-      if (e.id == currentId) return e;
+      if (e.id == currentId) found = e;
     }
-    return items.isEmpty ? null : items.first;
+    found ??= items.isEmpty ? null : items.first;
+    final role = roleOverride;
+    return (found == null || role == null) ? found : found.copyWith(myRole: role);
   }
 
-  EstablishmentState copyWith({LoadStatus? status, List<Establishment>? items, String? currentId, Failure? failure}) =>
+  EstablishmentState copyWith({
+    LoadStatus? status,
+    List<Establishment>? items,
+    String? currentId,
+    Failure? failure,
+    TeamRole? roleOverride,
+    bool clearRole = false,
+  }) =>
       EstablishmentState(
         status: status ?? this.status,
         items: items ?? this.items,
         currentId: currentId ?? this.currentId,
         failure: failure,
+        roleOverride: clearRole ? null : (roleOverride ?? this.roleOverride),
       );
 
   @override
-  List<Object?> get props => [status, items, currentId, failure];
+  List<Object?> get props => [status, items, currentId, failure, roleOverride];
 }
 
 /// Établissement courant, partagé par tous les onglets.
@@ -48,6 +63,9 @@ class EstablishmentCubit extends Cubit<EstablishmentState> {
   }
 
   void select(String id) => emit(state.copyWith(currentId: id));
+
+  /// Démo : voir l'app comme un gérant ou un contrôleur d'entrée (`null` : son vrai rôle).
+  void viewAs(TeamRole? role) => emit(role == null ? state.copyWith(clearRole: true) : state.copyWith(roleOverride: role));
 
   void clear() => emit(const EstablishmentState());
 

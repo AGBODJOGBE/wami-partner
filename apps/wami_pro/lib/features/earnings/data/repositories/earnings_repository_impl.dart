@@ -18,6 +18,9 @@ class EarningsRepositoryImpl implements EarningsRepository {
   Future<Result<PartnerWallet>> withdraw(int amount) => guard(() => _remote.withdraw(amount));
 
   @override
+  Future<Result<PartnerWallet>> topUp(int amount, MobileMoneyOperator operator) => guard(() => _remote.topUp(amount, operator));
+
+  @override
   Future<Result<Performance>> getPerformance() => guard(_remote.performance);
 
   @override

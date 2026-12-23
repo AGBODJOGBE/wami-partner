@@ -54,7 +54,7 @@ class _ChatPageState extends State<ChatPage> {
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           constraints: const BoxConstraints(maxWidth: 280),
                           decoration: BoxDecoration(
-                            color: m.mine ? WamiColors.orange.withValues(alpha: 0.85) : Colors.white.withValues(alpha: 0.1),
+                            color: m.mine ? WamiColors.orange.withValues(alpha: 0.85) : context.wami.glass,
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Text(m.content),

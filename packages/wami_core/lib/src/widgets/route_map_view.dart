@@ -3,8 +3,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../theme/wami_colors.dart';
+import '../theme/wami_palette.dart';
 
-/// Carte stylisée sombre avec le trajet lumineux.
+/// Plan de ville stylisé (clair ou sombre selon le thème) avec le trajet en orange.
 ///
 /// C'est un *rendu de maquette*. En production, remplacer par une vraie carte
 /// (google_maps_flutter avec un style sombre, ou flutter_map) — à valider.
@@ -19,7 +20,7 @@ class RouteMapView extends StatelessWidget {
   Widget build(BuildContext context) {
     return ExcludeSemantics(
       child: CustomPaint(
-        painter: _MapPainter(progress: progress, showRoute: showRoute),
+        painter: _MapPainter(progress: progress, showRoute: showRoute, dark: context.isDark),
         child: const SizedBox.expand(),
       ),
     );
@@ -27,10 +28,17 @@ class RouteMapView extends StatelessWidget {
 }
 
 class _MapPainter extends CustomPainter {
-  _MapPainter({required this.progress, required this.showRoute});
+  _MapPainter({required this.progress, required this.showRoute, required this.dark});
 
   final double? progress;
   final bool showRoute;
+  final bool dark;
+
+  Color get _land => dark ? const Color(0xFF141416) : const Color(0xFFEFEDE6);
+  Color get _block => dark ? const Color(0xFF1A1A1C) : const Color(0xFFF7F5F1);
+  Color get _lane => dark ? const Color(0xFF232326) : const Color(0xFFFFFFFF);
+  Color get _road => dark ? const Color(0xFF2C2C30) : const Color(0xFFFFFFFF);
+  Color get _water => dark ? const Color(0xFF123352) : const Color(0xFFC9E2E6);
 
   // Repère de conception : 360 × 460.
   static const _w = 360.0;
@@ -44,9 +52,16 @@ class _MapPainter extends CustomPainter {
     canvas.save();
     canvas.scale(sx, sy);
 
-    canvas.drawRect(const Rect.fromLTWH(0, 0, _w, _h), Paint()..color = WamiColors.map);
+    canvas.drawRect(const Rect.fromLTWH(0, 0, _w, _h), Paint()..color = _land);
+    final water = Path()
+      ..moveTo(230, 0)
+      ..cubicTo(215, 70, 260, 130, 250, 200)
+      ..cubicTo(244, 250, 290, 290, 360, 300)
+      ..lineTo(360, 0)
+      ..close();
+    canvas.drawPath(water, Paint()..color = _water);
 
-    final block = Paint()..color = WamiColors.mapBlock;
+    final block = Paint()..color = _block;
     for (final r in const [
       Rect.fromLTWH(84, 152, 112, 84),
       Rect.fromLTWH(224, 152, 120, 84),
@@ -59,7 +74,7 @@ class _MapPainter extends CustomPainter {
     }
 
     final lane = Paint()
-      ..color = WamiColors.mapLane
+      ..color = _lane
       ..strokeWidth = 7
       ..style = PaintingStyle.stroke;
     canvas.drawLine(const Offset(-20, 60), const Offset(380, 200), lane);
@@ -67,7 +82,7 @@ class _MapPainter extends CustomPainter {
     canvas.drawLine(const Offset(140, 0), const Offset(140, 460), lane);
 
     final road = Paint()
-      ..color = WamiColors.mapRoad
+      ..color = _road
       ..strokeWidth = 14
       ..style = PaintingStyle.stroke;
     for (final y in const [140.0, 250.0, 340.0]) {
@@ -101,7 +116,7 @@ class _MapPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
-    canvas.drawPath(done, stroke..color = const Color(0x38FFFFFF)..strokeWidth = 5);
+    canvas.drawPath(done, stroke..color = (dark ? const Color(0x38FFFFFF) : const Color(0x3814213D))..strokeWidth = 5);
     canvas.drawPath(rest, stroke..color = const Color(0x47F25C05)..strokeWidth = 16);
     canvas.drawPath(
       rest,
@@ -114,7 +129,7 @@ class _MapPainter extends CustomPainter {
     );
 
     // Départ et arrivée.
-    canvas.drawCircle(_route.first, 7, Paint()..color = Colors.white);
+    canvas.drawCircle(_route.first, 7, Paint()..color = dark ? Colors.white : WamiColors.nuit);
     _glow(canvas, _route.last, 24);
     canvas.drawCircle(_route.last, 9, Paint()..color = Colors.white);
     canvas.drawCircle(
@@ -173,5 +188,5 @@ class _MapPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MapPainter old) => old.progress != progress || old.showRoute != showRoute;
+  bool shouldRepaint(_MapPainter old) => old.progress != progress || old.showRoute != showRoute || old.dark != dark;
 }

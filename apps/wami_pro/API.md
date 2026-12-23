@@ -64,3 +64,21 @@ Non repris, faute d'usage côté chauffeur : `/api/documents/signed-url` (les UR
 - Le swagger annonce `ride:destination_change_requested` ; le code émet `ride:destination_change_request`.
 - Les routes de documents refusent un doublon (409) sans remplacement par le chauffeur ; une pièce validée ne peut être remplacée que par un admin.
 - Un `new Error('Unauthorized')` (livraison d'un autre chauffeur) sort en 500 générique.
+
+## v2 : routes et champs à créer côté serveur
+
+L'app v2 appelle ces routes ; tant qu'elles n'existent pas, utilisez le faux backend
+(`--dart-define=WAMI_FAKE_BACKEND=true`) pour tester les écrans.
+
+| Besoin (écran) | Appel proposé | Corps / réponse |
+|---|---|---|
+| Sortie de groupe dans la proposition (offre 30 s) | champ `groupOuting` dans `ride:new_request` | `{ meetingPoint, participants: [{ id, firstName, organizer, note }] }` — prénom seulement |
+| Pointage des présents au rendez-vous | `PATCH /api/driver/rides/:rideId/boarding` | `{ presentParticipantIds: [..] }` → la course ; le prix est divisé entre les présents (RG-22, RG-24) |
+| Parts de chacun en fin de course | champ `shares` dans la réponse de `complete` | `[{ participantId, amount, paid }]` ; en attendant, l'app calcule (arrondi aux 50 F inférieurs, reste à l'organisateur, RG-27 à valider) |
+| Mise hors ligne imposée | champ `blockedReason` dans le statut du chauffeur | texte affichable (« Assurance expirée », « Espèces dues au-delà du plafond ») |
+| Recharge du portefeuille | `POST /api/wallets/:walletId/topup` | `{ amount, operator: MTN \| MOOV \| CELTIIS, phone }` ; répond quand le paiement est confirmé, échec au bout de 3 min (13.2) |
+| Urgence | `POST /api/driver/sos` | `{ missionId?, lat, lng }` → alerte l'équipe Opérations (RG-60) |
+| Signalement d'un passager | `POST /api/driver/reports` | `{ missionId?, reasons: [..], comment? }` |
+
+Valeurs encore à fixer : plafond d'espèces dues (10 000 F dans l'app), minimum de recharge (100 F),
+numéro de l'équipe Opérations et de l'assistance partenaires.

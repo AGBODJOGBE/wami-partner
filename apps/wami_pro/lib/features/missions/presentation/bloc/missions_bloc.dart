@@ -125,6 +125,14 @@ final class StartRequested extends MissionsEvent {
   List<Object?> get props => [code];
 }
 
+/// Sortie de groupe : participants pointés présents au rendez-vous.
+final class BoardingConfirmed extends MissionsEvent {
+  const BoardingConfirmed(this.presentIds);
+  final Set<String> presentIds;
+  @override
+  List<Object?> get props => [presentIds];
+}
+
 final class PauseToggled extends MissionsEvent {
   const PauseToggled();
 }
@@ -262,7 +270,9 @@ class MissionsBloc extends Bloc<MissionsEvent, MissionsState> {
     required ConfirmPickup confirmPickup,
     required ConfirmHandover handover,
     required RateCustomer rate,
+    required ConfirmBoarding confirmBoarding,
   })  : _getDay = getDay,
+        _confirmBoarding = confirmBoarding,
         _getPolicy = getPolicy,
         _setOnline = setOnline,
         _watchOffers = watchOffers,
@@ -309,6 +319,10 @@ class MissionsBloc extends Bloc<MissionsEvent, MissionsState> {
     on<ArrivedPressed>((e, emit) => _runMission(emit, (m) => _arrived(m.offer.id)));
     on<StartRequested>((e, emit) => _runMission(emit, (m) => _start(StartParams(missionId: m.offer.id, code: e.code))));
     on<PauseToggled>((e, emit) => _runMission(emit, _togglePause.call));
+    on<BoardingConfirmed>((e, emit) => _runMission(
+          emit,
+          (m) => _confirmBoarding(BoardingParams(missionId: m.offer.id, presentIds: e.presentIds)),
+        ));
     on<PickupConfirmed>((e, emit) => _runMission(
           emit,
           (m) => _confirmPickup(
@@ -348,6 +362,7 @@ class MissionsBloc extends Bloc<MissionsEvent, MissionsState> {
   final ConfirmPickup _confirmPickup;
   final ConfirmHandover _handover;
   final RateCustomer _rate;
+  final ConfirmBoarding _confirmBoarding;
 
   StreamSubscription<MissionOffer>? _offersSub;
   StreamSubscription<String>? _cancelSub;
@@ -481,7 +496,8 @@ class MissionsBloc extends Bloc<MissionsEvent, MissionsState> {
     if (m == null || state.busy) return;
     emit(state.copyWith(busy: true));
     final r = await action(m);
-    final receipt = r.valueOrNull;
+    // Le serveur ne renvoie pas encore les parts d'une sortie de groupe : calculées ici.
+    final receipt = r.valueOrNull?.withGroupShares(m);
     if (receipt == null) {
       emit(state.copyWith(busy: false, failure: r.fold((f) => f, (_) => null)));
       return;

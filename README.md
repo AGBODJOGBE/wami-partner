@@ -3,11 +3,16 @@
 Dépôt des deux applications partenaires de WAMI et de leur socle commun.
 L'application client vit dans **son propre dépôt** et n'est pas concernée ici.
 
-| Dossier | Contenu | Accent |
-|---|---|---|
-| `apps/wami_pro` | **WAMI Pro** — chauffeurs (moto, auto) et livreurs | bleu |
-| `apps/wami_business` | **WAMI Business** — restaurants, hôtels, chambres, propriétaires, compagnies de bus | turquoise |
-| `packages/wami_core` | Socle partagé : design system, réseau, erreurs, `Result`, widgets | — |
+| Dossier | Contenu |
+|---|---|
+| `apps/wami_pro` | **WAMI Pro** — chauffeurs (moto, auto) et livreurs |
+| `apps/wami_business` | **WAMI Business** — restaurants, lieux de loisirs, hôtels, chambres, propriétaires, organisateurs d'événements, compagnies de bus |
+| `packages/wami_core` | Socle partagé : design system, couche iOS / Android, réseau, erreurs, `Result`, widgets |
+
+**Design v2 (décembre 2026)** : une seule identité, l'orange WAMI, comme l'app client ; thème clair,
+sombre ou automatique la nuit (Compte › Réglages) ; comportements adaptés à chaque système
+(transitions, alertes, sélecteurs). Les actions qui engagent se font au **curseur à glisser**
+(`WamiSlideToConfirm`). Référence visuelle : pages « Pro v2 » et « Business v2 » du canvas WAMI.
 
 > ⚠️ **Code non compilé.** Il a été écrit sans SDK Flutter disponible ; seules la syntaxe,
 > la résolution des imports et des symboles ont été vérifiées par script.
@@ -148,10 +153,16 @@ lib/
 
 ### WAMI Pro
 
-Onglets **Missions · Gains · Compte**. Inscription (métier, véhicule, numéro, code SMS, pièces,
-vérification), mise en ligne, offres avec compte à rebours, course (code client, attente facturée,
-pause), livraison (check-list, photo, code de remise, espèces ou MoMo), reçu, gains, portefeuille,
-performance, conformité des documents.
+Onglets **Conduire · Gains · Portefeuille · Compte**. Inscription (métier, véhicule, numéro, code SMS, pièces,
+vérification). Un seul curseur fait passer en ligne (vers la droite) ou hors ligne (vers la gauche) ;
+mise hors ligne imposée (document expiré, espèces dues au-delà du plafond) avec la raison et la façon
+de la lever. Offres avec 30 s pour répondre ; **sortie de groupe** : prise de l'organisatrice, pointage
+présent / absent au point de rendez-vous, prix divisé entre les présents, encaissement des espèces
+confirmé personne par personne. Course (attente, pause, Urgence), livraison (check-list, photo,
+code de remise, échec et retour), reçu et note, signalement d'un passager. Gains, bonus, historique ;
+portefeuille avec **retrait** vers Mobile Money (montant choisi, confirmé au curseur) et **recharge**
+(règle les espèces dues, confirmation sur le téléphone). Compte : documents et renouvellement,
+qualité, véhicules, contrat WAMI-CO, trajets programmés, parrainage, réglages, aide et sécurité.
 
 ### WAMI Business
 
@@ -164,14 +175,23 @@ Onglets **Tableau · Activité · Offre · Finances · Compte**. Un compte peut 
 | Hôtel, chambres | Planning de la semaine, demandes à confirmer, arrivées, réservation au comptoir, check-in par code | Types de chambres : prix, chambres ouvertes |
 | Maisons, appartements | Demandes de visite : accepter, refuser, proposer un créneau | Biens (loué / disponible), plages de visite |
 | Compagnie de bus | Départs du jour (remplissage app / guichet, retard), plan des places partagé, embarquement par code | Lignes et prix |
+| Bar, plage, loisirs | Publications (« Ce soir » 24 h en tête de Découvrir) | Ma page |
+| Organisateur d'événements | Ventes en direct, préparation de l'entrée (liste hors ligne), **scan** vert / rouge | Événements : création en 4 étapes, pass, validation par l'équipe Catalogue, demande d'annulation |
 
-Plus : avis clients avec réponse, équipe (rôles propriétaire / gérant / employé), versements.
+Plus (onglet Compte) : ma page et aperçu client, publications, abonnés (chiffres seulement),
+avis clients avec réponse, équipe, réglages, versements.
+
+**Rôles** (cahier des charges 4.1) : le titulaire voit tout ; le **gérant** n'a ni finances ni équipe ;
+le **contrôleur d'entrée** n'a que le scan. Démo : Compte › « Voir l'app comme… ».
+
+Le module Compagnie de bus est conservé (décision de décembre 2026), même si le cahier des charges
+prévoit de le faire passer dans Bus Bénin.
 
 ---
 
 ## Démarrer
 
-Prérequis : Flutter ≥ 3.27 (Dart ≥ 3.6).
+Prérequis : Flutter ≥ 3.32 (Dart ≥ 3.8), comme l’app client (thème v2).
 
 Les dossiers `android/` et `ios/` ne sont pas inclus.
 
@@ -182,11 +202,11 @@ service de premier plan, caméra, notifications ; textes d'usage et mode arrièr
 ./tool/setup_pro_platform.sh
 ```
 
-**WAMI Business** : génération simple, sans permission de localisation :
+**WAMI Business** : un script les génère et y déclare ses seules permissions (caméra pour le scan
+des pass, photos pour les publications), sans localisation :
 
 ```bash
-cd apps/wami_business
-flutter create --org bj.wami --project-name wami_business --platforms android,ios .
+./tool/setup_business_platform.sh
 ```
 
 `flutter create .` n'écrase pas les fichiers existants (`lib/`, `pubspec.yaml`, `test/`) :
@@ -218,10 +238,13 @@ Après la mise en production, remplacez par l'URL réelle, sans `/api`. Le HTTP 
 | App | Code SMS | Autres codes |
 |---|---|---|
 | Pro | `123456` (inscription), connexion : tout mot de passe | code du destinataire d'une livraison : `482193` (une course ne demande aucun code) |
-| Business | `1234` | check-in hôtel : `482193` · billet de bus : `300512` |
+| Business | `1234` | check-in hôtel : `482193` · billet de bus : `300512` · pass (saisie au clavier du scan) : `P0001`–`P0612` valides, `P0418` déjà utilisé, `P0233` remboursé, `S0001` autre événement |
+
+En Pro, la première proposition est une **sortie de groupe** (Afi, puis Kevin et Sena au Carrefour Vèdoko).
 
 Dans Business, les pièces envoyées sont validées 3 s plus tard ; le compte de démo gère un
-restaurant, un hôtel, une résidence et une compagnie de bus (touchez le nom en haut du Tableau pour changer).
+restaurant, un hôtel, une résidence, une compagnie de bus, un bar de plage et un organisateur
+(touchez le nom en haut du Tableau pour changer).
 Noms, chiffres et numéros sont fictifs.
 
 ---
@@ -252,7 +275,11 @@ Les `pubspec.lock` des apps sont versionnés, celui du socle non (voir `.gitigno
   périodique ; à remplacer par push (FCM) ou WebSocket.
 
 **Règles métier** (valeurs actuelles dans le code, à confirmer)
-- Pro : 2 min d'attente gratuites puis 50 F/min, pause 25 F/min, commission 15 %, 15 s pour accepter une offre.
+- Pro : 2 min d'attente gratuites puis 50 F/min, pause 25 F/min, commission 10 % (RG-12, validée),
+  30 s pour accepter une offre, plafond d'espèces dues 10 000 F, partage d'une sortie de groupe arrondi aux 50 F
+  inférieurs avec le reste à l'organisatrice (RG-27).
+- Business v2 : routes des publications, abonnés, page publique, événements, liste des pass et synchronisation
+  des entrées (`SocialApiDataSource`, `EventsApiDataSource`) ; commission billetterie (RG-35).
 - Business : commission 12 %, versement hebdomadaire, 3 min pour accepter une commande, préparation 5–90 min,
   +5 min deux fois au plus, embarquement 45 min avant le départ, prix plancher chambre 2 000 F.
 - Pièces exigées à l'inscription selon le métier (RCCM, IFU…) et délai de vérification.
