@@ -2,43 +2,38 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
-/// Typographie : Unbounded pour les titres de marque et les chiffres,
-/// DM Sans pour le texte d'interface.
+/// Typographie v2 : police du système (San Francisco sur iPhone, Roboto sur
+/// Android), comme l'app client. Chiffres en graisse forte, chasse fixe.
+///
+/// `display` et `sans` restent déclarés pour le code v1 qui les cite ; ils
+/// désignent les polices du paquet (Unbounded, DM Sans), toujours embarquées.
 abstract final class WamiTypography {
-  // Polices déclarées par le paquet wami_core : le nom de famille est préfixé.
   static const display = 'packages/wami_core/Unbounded';
   static const sans = 'packages/wami_core/DMSans';
 
   static TextTheme textTheme(Color ink, Color inkMuted) {
     return TextTheme(
-      // display-xl / display-lg / display-sm
-      displayLarge: TextStyle(fontFamily: display, fontSize: 48, height: 52 / 48, fontWeight: FontWeight.w700, letterSpacing: -1.44, color: ink),
-      displayMedium: TextStyle(fontFamily: display, fontSize: 32, height: 38 / 32, fontWeight: FontWeight.w700, letterSpacing: -0.64, color: ink),
-      displaySmall: TextStyle(fontFamily: display, fontSize: 22, height: 28 / 22, fontWeight: FontWeight.w700, letterSpacing: -0.22, color: ink),
-      // Titre d'écran futuriste (21 px).
-      headlineSmall: TextStyle(fontFamily: display, fontSize: 21, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: -0.42, color: ink),
-      // heading
-      titleLarge: TextStyle(fontFamily: sans, fontSize: 20, height: 26 / 20, fontWeight: FontWeight.w700, color: ink),
-      titleMedium: TextStyle(fontFamily: sans, fontSize: 16, height: 1.35, fontWeight: FontWeight.w700, color: ink),
-      titleSmall: TextStyle(fontFamily: sans, fontSize: 14, height: 1.35, fontWeight: FontWeight.w700, color: ink),
-      // body-lg / body
-      bodyLarge: TextStyle(fontFamily: sans, fontSize: 17, height: 24 / 17, fontWeight: FontWeight.w400, color: ink),
-      bodyMedium: TextStyle(fontFamily: sans, fontSize: 15, height: 22 / 15, fontWeight: FontWeight.w400, color: ink),
-      // Texte secondaire (12,5 px muted).
-      bodySmall: TextStyle(fontFamily: sans, fontSize: 12.5, height: 1.4, fontWeight: FontWeight.w400, color: inkMuted),
-      // label
-      labelLarge: TextStyle(fontFamily: sans, fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w600, color: ink),
-      // caption
-      labelMedium: TextStyle(fontFamily: sans, fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w500, color: ink),
-      // Sur-titre de section en capitales.
-      labelSmall: TextStyle(fontFamily: sans, fontSize: 10.5, height: 1.3, fontWeight: FontWeight.w600, letterSpacing: 1.5, color: inkMuted),
+      // Grand titre iOS (34) / titres d'écran.
+      displayLarge: TextStyle(fontSize: 44, height: 1.1, fontWeight: FontWeight.w800, letterSpacing: -0.9, color: ink),
+      displayMedium: TextStyle(fontSize: 34, height: 41 / 34, fontWeight: FontWeight.w700, letterSpacing: 0.3, color: ink),
+      displaySmall: TextStyle(fontSize: 28, height: 34 / 28, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: ink),
+      headlineSmall: TextStyle(fontSize: 22, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: ink),
+      titleLarge: TextStyle(fontSize: 20, height: 26 / 20, fontWeight: FontWeight.w700, color: ink),
+      titleMedium: TextStyle(fontSize: 17, height: 22 / 17, fontWeight: FontWeight.w600, color: ink),
+      titleSmall: TextStyle(fontSize: 15, height: 20 / 15, fontWeight: FontWeight.w600, color: ink),
+      bodyLarge: TextStyle(fontSize: 17, height: 22 / 17, fontWeight: FontWeight.w400, color: ink),
+      bodyMedium: TextStyle(fontSize: 15, height: 20 / 15, fontWeight: FontWeight.w400, color: ink),
+      bodySmall: TextStyle(fontSize: 13, height: 18 / 13, fontWeight: FontWeight.w400, color: inkMuted),
+      labelLarge: TextStyle(fontSize: 15, height: 20 / 15, fontWeight: FontWeight.w600, color: ink),
+      labelMedium: TextStyle(fontSize: 12.5, height: 16 / 12.5, fontWeight: FontWeight.w600, color: ink),
+      // En-tête de section (13 px, gris, sans capitales : règle v2).
+      labelSmall: TextStyle(fontSize: 13, height: 1.3, fontWeight: FontWeight.w600, color: inkMuted),
     );
   }
 
-  /// Chiffres (prix, compteurs, heures) en Unbounded.
-  static TextStyle number(double size, {Color? color, FontWeight weight = FontWeight.w700}) {
+  /// Chiffres (prix, compteurs, heures) : chasse fixe pour éviter que le texte bouge.
+  static TextStyle number(double size, {Color? color, FontWeight weight = FontWeight.w800}) {
     return TextStyle(
-      fontFamily: display,
       fontSize: size,
       fontWeight: weight,
       letterSpacing: -0.02 * size,

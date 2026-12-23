@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../adaptive/haptics.dart';
 import '../theme/wami_colors.dart';
 import '../theme/wami_palette.dart';
 import '../theme/wami_tokens.dart';
 
-/// Bouton principal : dégradé orange, **texte blanc 16 px gras** (règle validée),
-/// lueur orange. Désactivé : opacité 40 %, sans lueur.
+/// Bouton principal v2 : orange WAMI uni, texte blanc 17 px gras, 56 px de haut.
+/// Désactivé : orange estompé (plus lisible qu'une simple opacité).
 class WamiPrimaryButton extends StatelessWidget {
   const WamiPrimaryButton({
     super.key,
@@ -15,6 +16,7 @@ class WamiPrimaryButton extends StatelessWidget {
     this.loading = false,
     this.height = 56,
     this.expand = true,
+    this.color = WamiColors.orange,
   });
 
   final String label;
@@ -24,67 +26,61 @@ class WamiPrimaryButton extends StatelessWidget {
   final double height;
   final bool expand;
 
+  /// Fond (orange par défaut ; bleu nuit pour une action de fin, par exemple).
+  final Color color;
+
   Widget _label() => Text(
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          color: WamiColors.onPrimary,
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.16,
-        ),
+        style: const TextStyle(color: WamiColors.onPrimary, fontSize: 17, fontWeight: FontWeight.w700),
       );
 
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null && !loading;
     final radius = BorderRadius.circular(WamiRadius.cta);
+    final bg = enabled || loading ? color : Color.alphaBlend(color.withValues(alpha: 0.42), context.wami.surface);
     return Semantics(
       button: true,
       enabled: enabled,
       label: label,
       excludeSemantics: true,
-      child: AnimatedOpacity(
-        duration: WamiMotion.fast,
-        opacity: enabled || loading ? 1 : 0.4,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: WamiEffects.ctaGradient,
-            borderRadius: radius,
-            boxShadow: enabled ? WamiEffects.glow() : null,
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: enabled ? onPressed : null,
-              borderRadius: radius,
-              child: SizedBox(
-                height: height,
-                width: expand ? double.infinity : null,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Row(
-                    mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (loading)
-                        const SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2.4, color: WamiColors.white),
-                        )
-                      else ...[
-                        if (icon != null) ...[
-                          Icon(icon, color: WamiColors.onPrimary, size: 20),
-                          const SizedBox(width: 10),
-                        ],
-                        // Flexible seulement en pleine largeur : dans une Row non bornée,
-                        // un enfant flexible ferait planter la mise en page.
-                        if (expand) Flexible(child: _label()) else _label(),
-                      ],
+      child: Material(
+        color: bg,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: enabled
+              ? () {
+                  WamiHaptics.tap(context);
+                  onPressed!();
+                }
+              : null,
+          borderRadius: radius,
+          child: SizedBox(
+            height: height,
+            width: expand ? double.infinity : null,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (loading)
+                    const SizedBox.square(
+                      dimension: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.5, color: WamiColors.white),
+                    )
+                  else ...[
+                    if (icon != null) ...[
+                      Icon(icon, color: WamiColors.onPrimary, size: 20),
+                      const SizedBox(width: 10),
                     ],
-                  ),
-                ),
+                    // Flexible seulement en pleine largeur : dans une Row non bornée,
+                    // un enfant flexible ferait planter la mise en page.
+                    if (expand) Flexible(child: _label()) else _label(),
+                  ],
+                ],
               ),
             ),
           ),
@@ -94,7 +90,7 @@ class WamiPrimaryButton extends StatelessWidget {
   }
 }
 
-/// Bouton secondaire en verre.
+/// Bouton secondaire v2 : contour de la couleur du texte, fond transparent.
 class WamiGhostButton extends StatelessWidget {
   const WamiGhostButton({
     super.key,
@@ -102,6 +98,7 @@ class WamiGhostButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.height = 50,
+    this.color,
   });
 
   final String label;
@@ -109,36 +106,45 @@ class WamiGhostButton extends StatelessWidget {
   final IconData? icon;
   final double height;
 
+  /// Couleur du texte et du contour (encre par défaut ; rouge pour « Urgence »).
+  final Color? color;
+
   @override
   Widget build(BuildContext context) {
-    final p = context.wami;
+    final fg = color ?? context.wami.ink;
     return SizedBox(
       height: height,
-      child: OutlinedButton.icon(
+      child: OutlinedButton(
         onPressed: onPressed,
-        icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: 19),
-        label: Text(label),
         style: OutlinedButton.styleFrom(
-          foregroundColor: p.ink,
-          backgroundColor: p.glass,
-          side: BorderSide(color: p.glassBorder),
-          textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+          foregroundColor: fg,
+          backgroundColor: Colors.transparent,
+          side: BorderSide(color: onPressed == null ? fg.withValues(alpha: 0.3) : fg, width: 1.5),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(WamiRadius.cta)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[Icon(icon, size: 19), const SizedBox(width: 8)],
+            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Bouton carré en verre (retour, filtres, QR…).
+/// Bouton rond de barre (retour, notifications, filtres) : 44 px, fond gris translucide.
 class WamiIconButton extends StatelessWidget {
   const WamiIconButton({
     super.key,
     required this.icon,
     required this.onPressed,
     required this.tooltip,
-    this.size = 42,
+    this.size = 44,
     this.color,
+    this.badge = false,
   });
 
   final IconData icon;
@@ -147,23 +153,42 @@ class WamiIconButton extends StatelessWidget {
   final double size;
   final Color? color;
 
+  /// Point rouge « nouveau ».
+  final bool badge;
+
   @override
   Widget build(BuildContext context) {
     final p = context.wami;
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: context.isDark ? const Color(0xBF09101F) : p.surfaceMuted,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(size / 3),
-          side: BorderSide(color: p.glassBorder),
-        ),
+        color: p.glassFill,
+        shape: const CircleBorder(),
         child: InkWell(
           onTap: onPressed,
-          customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(size / 3)),
+          customBorder: const CircleBorder(),
           child: SizedBox.square(
             dimension: size,
-            child: Icon(icon, size: 20, color: color ?? p.ink),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Icon(icon, size: 21, color: color ?? p.ink),
+                if (badge)
+                  Positioned(
+                    top: size * 0.2,
+                    right: size * 0.22,
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: WamiColors.danger,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: p.surface, width: 1.5),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -171,7 +196,7 @@ class WamiIconButton extends StatelessWidget {
   }
 }
 
-/// Orbe lumineux orange (appel, action principale ronde).
+/// Bouton rond orange (appel, action principale ronde).
 class GlowOrbButton extends StatelessWidget {
   const GlowOrbButton({
     super.key,
@@ -190,26 +215,15 @@ class GlowOrbButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: const RadialGradient(
-            center: Alignment(-0.4, -0.5),
-            colors: [Color(0xFFFF9A5A), WamiColors.orangeMid, Color(0xFFB84200)],
-            stops: [0, 0.6, 1],
-          ),
-          boxShadow: WamiEffects.halo(),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          shape: const CircleBorder(),
-          child: InkWell(
-            onTap: onPressed,
-            customBorder: const CircleBorder(),
-            child: SizedBox.square(
-              dimension: size,
-              child: Icon(icon, color: WamiColors.white, size: 21),
-            ),
+      child: Material(
+        color: WamiColors.orange,
+        shape: const CircleBorder(),
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: const CircleBorder(),
+          child: SizedBox.square(
+            dimension: size,
+            child: Icon(icon, color: WamiColors.white, size: 21),
           ),
         ),
       ),

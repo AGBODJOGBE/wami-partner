@@ -10,6 +10,9 @@ abstract final class WamiColors {
   static const orangeDeep = Color(0xFFC94A00);
   static const orangePeach = Color(0xFFFFD3B0);
 
+  /// Orange clair d'accent (anneaux, curseurs, points « nouveau »).
+  static const accent = Color(0xFFFF7A2E);
+
   // Bleu nuit — couleur secondaire.
   static const nuit = Color(0xFF14213D);
   static const nuitLight = Color(0xFF33497D);
@@ -34,9 +37,9 @@ abstract final class WamiColors {
   static const glowHebergement = Color(0xFFFFBE78);
 
   // Statuts.
-  static const success = Color(0xFF3DBE7E);
+  static const success = Color(0xFF34C759);
   static const successDeep = Color(0xFF1F7A4D);
-  static const danger = Color(0xFFFF6B6B);
+  static const danger = Color(0xFFE0482A);
   static const dangerDeep = Color(0xFFC62828);
   static const star = Color(0xFFFFC58F);
 }

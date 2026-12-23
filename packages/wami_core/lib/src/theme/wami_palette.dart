@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 
 import 'wami_colors.dart';
 
-/// Couleurs sémantiques qui changent entre thème clair et sombre.
-/// Accès : `context.wami.ink`, `context.wami.glass`…
+/// Couleurs sémantiques qui changent entre thème clair et sombre (direction v2,
+/// identique à l'app client). Accès : `context.wami.ink`, `context.wami.card`…
+///
+/// Noms hérités de la v1 (`surface`, `glass`…) conservés pour ne rien casser ;
+/// alias v2 (`bg`, `bg2`, `muted`, `line`) ajoutés pour le code partagé avec l'app client.
 @immutable
 class WamiPalette extends ThemeExtension<WamiPalette> {
   const WamiPalette({
@@ -21,55 +24,88 @@ class WamiPalette extends ThemeExtension<WamiPalette> {
     required this.danger,
     required this.focus,
     required this.sheet,
+    required this.card,
+    required this.tint,
+    required this.glassFill,
   });
 
+  /// Fond des écrans.
   final Color surface;
+
+  /// Fond des groupes, tuiles et champs (gris iOS en clair, gris foncé en sombre).
   final Color surfaceMuted;
   final Color border;
   final Color ink;
   final Color inkMuted;
+
+  /// Orange lisible sur le fond (texte cliquable, montants mis en avant).
   final Color orangeStrong;
   final Color orangeSoft;
   final Color nuitSoft;
+
+  /// Remplissage des cartes et tuiles.
   final Color glass;
   final Color glassBorder;
   final Color success;
   final Color danger;
   final Color focus;
+
+  /// Fond des feuilles basses.
   final Color sheet;
 
-  static const dark = WamiPalette(
-    surface: WamiColors.night,
-    surfaceMuted: Color(0xFF141F36),
-    border: Color(0xFF2A3856),
-    ink: Color(0xFFF3F2EE),
-    inkMuted: Color(0xFFA9B2C6),
-    orangeStrong: WamiColors.orangeLight,
-    orangeSoft: Color(0xFF3A2414),
-    nuitSoft: Color(0xFF16223D),
-    glass: Color(0x0EFFFFFF), // rgba(255,255,255,.055)
-    glassBorder: Color(0x1AFFFFFF), // rgba(255,255,255,.10)
-    success: WamiColors.success,
-    danger: WamiColors.danger,
-    focus: WamiColors.orangePeach,
-    sheet: WamiColors.nightSheet,
-  );
+  /// Fond des cartes posées sur un groupe.
+  final Color card;
+
+  /// Couleur du texte cliquable.
+  final Color tint;
+
+  /// Remplissage translucide (segments, puces inactives, pistes).
+  final Color glassFill;
+
+  // Alias v2.
+  Color get bg => surface;
+  Color get bg2 => surfaceMuted;
+  Color get muted => inkMuted;
+  Color get line => border;
 
   static const light = WamiPalette(
     surface: Color(0xFFFFFFFF),
-    surfaceMuted: Color(0xFFF3F2EE),
-    border: Color(0xFFD6D5CF),
-    ink: WamiColors.nuit,
-    inkMuted: Color(0xFF5B6275),
-    orangeStrong: WamiColors.orangeDeep,
+    surfaceMuted: Color(0xFFF2F2F7),
+    border: Color(0x293C3C43),
+    ink: Color(0xFF000000),
+    inkMuted: Color(0xFF6C6C70),
+    orangeStrong: Color(0xFFB84300),
     orangeSoft: Color(0xFFFFF0E6),
     nuitSoft: Color(0xFFE8EBF2),
-    glass: Color(0x0A14213D), // rgba(20,33,61,.04)
-    glassBorder: Color(0x1A14213D),
-    success: WamiColors.successDeep,
-    danger: WamiColors.dangerDeep,
+    glass: Color(0xFFF2F2F7),
+    glassBorder: Color(0x1F3C3C43),
+    success: Color(0xFF1F9D55),
+    danger: Color(0xFFC0392B),
     focus: WamiColors.nuit,
-    sheet: Color(0xF5FFFFFF),
+    sheet: Color(0xFFFFFFFF),
+    card: Color(0xFFFFFFFF),
+    tint: Color(0xFFB84300),
+    glassFill: Color(0x24787880),
+  );
+
+  static const dark = WamiPalette(
+    surface: Color(0xFF000000),
+    surfaceMuted: Color(0xFF1C1C1E),
+    border: Color(0x8C545458),
+    ink: Color(0xFFFFFFFF),
+    inkMuted: Color(0xFFAEAEB2),
+    orangeStrong: Color(0xFFFFA463),
+    orangeSoft: Color(0x2EFF7A2E),
+    nuitSoft: Color(0xFF1C2A4D),
+    glass: Color(0xFF1C1C1E),
+    glassBorder: Color(0x24FFFFFF),
+    success: Color(0xFF34C759),
+    danger: Color(0xFFFF8A80),
+    focus: Color(0xFFFFA463),
+    sheet: Color(0xFF1C1C1E),
+    card: Color(0xFF1C1C1E),
+    tint: Color(0xFFFFA463),
+    glassFill: Color(0x24FFFFFF),
   );
 
   @override
@@ -88,6 +124,9 @@ class WamiPalette extends ThemeExtension<WamiPalette> {
     Color? danger,
     Color? focus,
     Color? sheet,
+    Color? card,
+    Color? tint,
+    Color? glassFill,
   }) {
     return WamiPalette(
       surface: surface ?? this.surface,
@@ -104,6 +143,9 @@ class WamiPalette extends ThemeExtension<WamiPalette> {
       danger: danger ?? this.danger,
       focus: focus ?? this.focus,
       sheet: sheet ?? this.sheet,
+      card: card ?? this.card,
+      tint: tint ?? this.tint,
+      glassFill: glassFill ?? this.glassFill,
     );
   }
 
@@ -126,11 +168,24 @@ class WamiPalette extends ThemeExtension<WamiPalette> {
       danger: l(danger, other.danger),
       focus: l(focus, other.focus),
       sheet: l(sheet, other.sheet),
+      card: l(card, other.card),
+      tint: l(tint, other.tint),
+      glassFill: l(glassFill, other.glassFill),
     );
   }
 }
 
 extension WamiPaletteX on BuildContext {
-  WamiPalette get wami => Theme.of(this).extension<WamiPalette>() ?? WamiPalette.dark;
+  WamiPalette get wami => Theme.of(this).extension<WamiPalette>() ?? WamiPalette.light;
   bool get isDark => Theme.of(this).brightness == Brightness.dark;
+
+  /// `true` pour le rendu iPhone. Suit la plateforme du thème, ce qui permet
+  /// de forcer l'un ou l'autre rendu dans les tests.
+  bool get isCupertino {
+    final p = Theme.of(this).platform;
+    return p == TargetPlatform.iOS || p == TargetPlatform.macOS;
+  }
+
+  /// L'utilisateur a demandé de réduire les animations (réglage du téléphone).
+  bool get reduceMotion => MediaQuery.maybeDisableAnimationsOf(this) ?? false;
 }

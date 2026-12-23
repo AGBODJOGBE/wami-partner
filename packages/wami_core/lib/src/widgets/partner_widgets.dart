@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +8,8 @@ import '../theme/wami_colors.dart';
 import '../theme/wami_palette.dart';
 import '../theme/wami_tokens.dart';
 import '../theme/wami_typography.dart';
+import '../adaptive/glass.dart';
+import '../adaptive/haptics.dart';
 import 'glass_card.dart';
 
 /// Anneau de compte à rebours (délai pour accepter une mission ou une commande).
@@ -65,18 +66,14 @@ class KpiTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.wami;
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: p.glass,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: p.glassBorder),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(color: p.glass, borderRadius: BorderRadius.circular(18)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          FittedBox(child: Text(value, style: WamiTypography.number(17, color: color ?? p.ink))),
+          FittedBox(child: Text(value, style: WamiTypography.number(19, color: color ?? p.ink, weight: FontWeight.w700))),
           const SizedBox(height: 2),
-          Text(label, style: TextStyle(fontSize: 11, color: p.inkMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(label, style: TextStyle(fontSize: 12.5, color: p.inkMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
         ],
       ),
     );
@@ -139,23 +136,15 @@ class MiniBarChart extends StatelessWidget {
                         heightFactor: max == 0 ? 0 : (values[i] / max).clamp(0.04, 1.0).toDouble(),
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            borderRadius: const BorderRadius.vertical(top: Radius.circular(7), bottom: Radius.circular(3)),
-                            color: i == highlight ? null : p.ink.withValues(alpha: 0.12),
-                            gradient: i == highlight
-                                ? LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [color, Color.lerp(color, Colors.black, 0.35)!],
-                                  )
-                                : null,
-                            boxShadow: i == highlight ? [BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 14)] : null,
+                            borderRadius: BorderRadius.circular(8),
+                            color: i == highlight ? color : p.glassFill,
                           ),
                           child: const SizedBox(width: double.infinity),
                         ),
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Text(labels[i], style: TextStyle(fontSize: 10.5, color: p.inkMuted)),
+                    Text(labels[i], style: TextStyle(fontSize: 11.5, color: p.inkMuted)),
                   ],
                 ),
               ),
@@ -218,20 +207,23 @@ class ListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final c = iconColor ?? context.wami.orangeStrong;
+    final c = iconColor ?? context.wami.ink;
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
         child: Row(
           children: [
             if (leading != null) ...[leading!, const SizedBox(width: 12)]
             else if (icon != null) ...[
               Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(color: c.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(13)),
-                child: Icon(icon, size: 20, color: c),
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: iconColor == null ? context.wami.glassFill : c.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 19, color: c),
               ),
               const SizedBox(width: 12),
             ],
@@ -239,8 +231,8 @@ class ListRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: t.titleSmall),
-                  if (subtitle != null) Text(subtitle!, style: t.bodySmall?.copyWith(fontSize: 11.5)),
+                  Text(title, style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                  if (subtitle != null) Text(subtitle!, style: t.bodySmall),
                 ],
               ),
             ),
@@ -315,15 +307,12 @@ class _CodeInputState extends State<CodeInput> {
                   margin: const EdgeInsets.symmetric(horizontal: 4),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: p.glass,
+                    color: i == text.length ? p.card : p.glass,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: widget.error
-                          ? p.danger
-                          : (i == text.length ? WamiColors.orangeLight : p.glassBorder),
-                      width: i == text.length ? 1.6 : 1,
+                      color: widget.error ? p.danger : (i == text.length ? WamiColors.accent : Colors.transparent),
+                      width: 2,
                     ),
-                    boxShadow: i < text.length ? [BoxShadow(color: WamiColors.orange.withValues(alpha: 0.2), blurRadius: 14)] : null,
                   ),
                   child: Text(i < text.length ? text[i] : '', style: WamiTypography.number(22, color: p.ink)),
                   ),
@@ -429,7 +418,8 @@ class ActionCard extends StatelessWidget {
   }
 }
 
-/// Coque d'onglets avec barre de navigation flottante en verre.
+/// Coque d'onglets v2 : capsule flottante (verre sur iPhone, surface opaque sur Android),
+/// onglet actif sur fond gris et icône orange.
 class WamiNavShell extends StatelessWidget {
   const WamiNavShell({super.key, required this.navigationShell, required this.tabs, this.badges = const {}});
 
@@ -447,57 +437,48 @@ class WamiNavShell extends StatelessWidget {
       extendBody: true,
       body: navigationShell,
       bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: Container(
-              height: 66,
-              decoration: BoxDecoration(
-                color: context.isDark ? const Color(0xCC0C1527) : const Color(0xE6FFFFFF),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: p.glassBorder),
-              ),
-              child: Row(
-                children: [
-                  for (var i = 0; i < tabs.length; i++)
-                    Expanded(
-                      child: Semantics(
-                        selected: i == index,
-                        button: true,
-                        label: tabs[i].$2,
-                        excludeSemantics: true,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(20),
-                          onTap: () => navigationShell.goBranch(i, initialLocation: i == index),
+        minimum: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: WamiGlass(
+          borderRadius: BorderRadius.circular(32),
+          padding: const EdgeInsets.all(5),
+          child: SizedBox(
+            height: 58,
+            child: Row(
+              children: [
+                for (var i = 0; i < tabs.length; i++)
+                  Expanded(
+                    child: Semantics(
+                      selected: i == index,
+                      button: true,
+                      label: tabs[i].$2,
+                      excludeSemantics: true,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          WamiHaptics.tap(context);
+                          navigationShell.goBranch(i, initialLocation: i == index);
+                        },
+                        child: AnimatedContainer(
+                          duration: WamiMotion.base,
+                          decoration: BoxDecoration(
+                            color: i == index ? p.glassFill : Colors.transparent,
+                            borderRadius: BorderRadius.circular(27),
+                          ),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Stack(
                                 clipBehavior: Clip.none,
                                 children: [
-                                  AnimatedContainer(
-                                    duration: WamiMotion.base,
-                                    width: 40,
-                                    height: 28,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(12),
-                                      gradient: i == index ? WamiEffects.ctaGradient : null,
-                                      boxShadow: i == index
-                                          ? [BoxShadow(color: WamiColors.orange.withValues(alpha: 0.55), blurRadius: 16)]
-                                          : null,
-                                    ),
-                                    child: Icon(tabs[i].$1, size: 20, color: i == index ? Colors.white : p.inkMuted),
-                                  ),
+                                  Icon(tabs[i].$1, size: 24, color: i == index ? WamiColors.orange : p.ink),
                                   if ((badges[i] ?? 0) > 0)
                                     Positioned(
-                                      right: -4,
+                                      right: -8,
                                       top: -4,
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                                         decoration: BoxDecoration(
-                                          color: WamiColors.orangeLight,
+                                          color: WamiColors.danger,
                                           borderRadius: BorderRadius.circular(9),
                                           border: Border.all(color: p.surface, width: 1.5),
                                         ),
@@ -507,20 +488,24 @@ class WamiNavShell extends StatelessWidget {
                                     ),
                                 ],
                               ),
-                              const SizedBox(height: 3),
+                              const SizedBox(height: 2),
                               Text(
                                 tabs[i].$2,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: i == index ? p.ink : p.inkMuted),
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: i == index ? WamiColors.orange : p.ink,
+                                ),
                               ),
                             ],
                           ),
                         ),
                       ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
         ),

@@ -25,7 +25,7 @@ class WamiScreen extends StatelessWidget {
     this.bottom,
     this.glow = WamiColors.glowMobilite,
     this.scrollable = true,
-    this.padding = const EdgeInsets.fromLTRB(WamiSpace.screen, 8, WamiSpace.screen, 16),
+    this.padding = const EdgeInsets.fromLTRB(WamiSpace.s4, 8, WamiSpace.s4, 16),
   });
 
   final Widget body;
@@ -42,34 +42,60 @@ class WamiScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final header = Padding(
-      padding: const EdgeInsets.fromLTRB(WamiSpace.screen, 12, WamiSpace.screen, 4),
-      child: Row(
-        children: [
-          if (showBack) ...[
-            WamiIconButton(
-              icon: Icons.arrow_back_ios_new_rounded,
-              tooltip: 'Retour',
-              onPressed: onBack ?? () => context.canPop() ? context.pop() : context.go(homeRoute),
-            ),
-            const SizedBox(width: 12),
-          ],
-          if (title != null)
+    // En-tête v2 : avec retour, titre centré (17 px) ; sans retour, grand titre à gauche (34 px).
+    final back = showBack
+        ? WamiIconButton(
+            icon: context.isCupertino ? Icons.arrow_back_ios_new_rounded : Icons.arrow_back_rounded,
+            tooltip: 'Retour',
+            onPressed: onBack ?? () => context.canPop() ? context.pop() : context.go(homeRoute),
+          )
+        : null;
+    final Widget header;
+    if (showBack) {
+      header = Padding(
+        padding: const EdgeInsets.fromLTRB(WamiSpace.s4, 8, WamiSpace.s4, 6),
+        child: Row(
+          children: [
+            back!,
+            const SizedBox(width: 8),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title!, style: subtitle == null ? t.headlineSmall : t.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  if (subtitle != null) Text(subtitle!, style: t.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-                ],
-              ),
-            )
-          else
-            const Spacer(),
-          ...actions,
-        ],
-      ),
-    );
+              child: title == null
+                  ? const SizedBox.shrink()
+                  : Column(
+                      children: [
+                        Text(title!, style: t.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
+                        if (subtitle != null)
+                          Text(subtitle!, style: t.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
+                      ],
+                    ),
+            ),
+            const SizedBox(width: 8),
+            if (actions.isEmpty) const SizedBox(width: 44) else Row(mainAxisSize: MainAxisSize.min, children: actions),
+          ],
+        ),
+      );
+    } else {
+      header = Padding(
+        padding: const EdgeInsets.fromLTRB(WamiSpace.s4, 8, WamiSpace.s4, 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: title == null
+                  ? const SizedBox(height: 44)
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title!, style: t.displayMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        if (subtitle != null) Text(subtitle!, style: t.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ],
+                    ),
+            ),
+            ...actions,
+          ],
+        ),
+      );
+    }
 
     final content = Padding(padding: padding, child: body);
 
@@ -87,7 +113,7 @@ class WamiScreen extends StatelessWidget {
                 SafeArea(
                   top: false,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(WamiSpace.screen, 4, WamiSpace.screen, 16),
+                    padding: const EdgeInsets.fromLTRB(WamiSpace.s4, 4, WamiSpace.s4, 16),
                     child: bottom,
                   ),
                 ),
@@ -130,7 +156,7 @@ class WamiLoading extends StatelessWidget {
         children: [
           const SizedBox.square(
             dimension: 28,
-            child: CircularProgressIndicator(strokeWidth: 2.6, color: WamiColors.orangeLight),
+            child: CircularProgressIndicator(strokeWidth: 2.6, color: WamiColors.orange),
           ),
           if (label != null) ...[
             const SizedBox(height: 12),
@@ -197,31 +223,21 @@ class WamiSuccessView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = positive
-        ? const [Color(0xFF7BE3AE), WamiColors.successDeep]
-        : const [Color(0xFFFF9A5A), WamiColors.orangeDeep];
-    final glow = positive ? WamiColors.success : WamiColors.orange;
+    final color = positive ? context.wami.success : WamiColors.orange;
     final t = Theme.of(context).textTheme;
     return Column(
       children: [
         const SizedBox(height: 40),
         Container(
-          width: 84,
-          height: 84,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: RadialGradient(center: const Alignment(-0.4, -0.5), colors: colors),
-            boxShadow: [
-              BoxShadow(color: glow.withValues(alpha: 0.12), spreadRadius: 12),
-              BoxShadow(color: glow.withValues(alpha: 0.5), blurRadius: 60),
-            ],
-          ),
-          child: Icon(icon, color: Colors.white, size: 38),
+          width: 96,
+          height: 96,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: color.withValues(alpha: 0.16)),
+          child: Icon(icon, color: color, size: 46),
         ),
         const SizedBox(height: 22),
-        Text(title, style: t.headlineSmall, textAlign: TextAlign.center),
+        Text(title, style: t.displaySmall, textAlign: TextAlign.center),
         const SizedBox(height: 6),
-        Text(message, style: t.bodySmall, textAlign: TextAlign.center),
+        Text(message, style: t.bodyMedium?.copyWith(color: context.wami.inkMuted), textAlign: TextAlign.center),
         const SizedBox(height: 22),
         ...children,
       ],

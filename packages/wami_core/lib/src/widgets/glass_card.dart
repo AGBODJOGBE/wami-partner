@@ -1,21 +1,21 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 
 import '../theme/wami_palette.dart';
 import '../theme/wami_tokens.dart';
 
-/// Carte en verre : fond translucide, bord fin, flou d'arrière-plan.
+/// Carte WAMI v2 : fond gris iOS (ou gris foncé en sombre), coins de 20, sans flou.
+/// Le nom « Glass » est conservé pour le code v1 ; [blur] n'a plus d'effet.
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(14),
-    this.radius = WamiRadius.card,
+    this.radius = WamiRadius.lg,
     this.onTap,
     this.borderColor,
     this.gradient,
     this.blur = true,
+    this.color,
   });
 
   final Widget child;
@@ -26,55 +26,66 @@ class GlassCard extends StatelessWidget {
   final Gradient? gradient;
   final bool blur;
 
+  /// Fond imposé (sinon gris de groupe).
+  final Color? color;
+
   @override
   Widget build(BuildContext context) {
     final p = context.wami;
     final shape = BorderRadius.circular(radius);
-    Widget content = Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: shape,
-        child: Padding(padding: padding, child: child),
-      ),
-    );
-    content = DecoratedBox(
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: gradient == null ? p.glass : null,
+        color: gradient == null ? (color ?? p.glass) : null,
         gradient: gradient,
         borderRadius: shape,
-        border: Border.all(color: borderColor ?? p.glassBorder),
+        border: borderColor == null ? null : Border.all(color: borderColor!, width: 1.5),
       ),
-      child: content,
-    );
-    if (!blur) return content;
-    return ClipRRect(
-      borderRadius: shape,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: WamiEffects.glassBlur, sigmaY: WamiEffects.glassBlur),
-        child: content,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: shape,
+          child: Padding(padding: padding, child: child),
+        ),
       ),
     );
   }
 }
 
-/// Liste de lignes dans une carte en verre, séparées par un filet.
+/// Groupe de lignes façon Réglages iOS : fond de carte, filets fins entre les lignes.
 class GlassGroup extends StatelessWidget {
-  const GlassGroup({super.key, required this.children});
+  const GlassGroup({super.key, required this.children, this.header});
   final List<Widget> children;
+
+  /// En-tête gris au-dessus du groupe (facultatif).
+  final String? header;
 
   @override
   Widget build(BuildContext context) {
+    final p = context.wami;
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i++) {
-      if (i > 0) {
-        rows.add(Divider(indent: 14, endIndent: 14, color: context.wami.glassBorder));
-      }
+      if (i > 0) rows.add(Divider(indent: 16, height: 0.5, color: p.border));
       rows.add(children[i]);
     }
-    return GlassCard(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Column(mainAxisSize: MainAxisSize.min, children: rows),
+    final group = ClipRRect(
+      borderRadius: BorderRadius.circular(WamiRadius.lg),
+      child: ColoredBox(
+        color: p.glass,
+        child: Column(mainAxisSize: MainAxisSize.min, children: rows),
+      ),
+    );
+    if (header == null) return group;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+          child: Text(header!, style: Theme.of(context).textTheme.labelSmall),
+        ),
+        group,
+      ],
     );
   }
 }
