@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../../shared/business_activity.dart';
+import '../../../../shared/team_role.dart';
 
 /// Un lieu géré par le compte (un restaurant, un hôtel, une agence de bus…).
 class Establishment extends Equatable {
@@ -10,7 +11,11 @@ class Establishment extends Equatable {
     required this.activity,
     required this.district,
     required this.open,
+    this.myRole = TeamRole.owner,
   });
+
+  /// Rôle de l'utilisateur connecté dans ce lieu : décide des modules visibles.
+  final TeamRole myRole;
 
   final String id;
   final String name;
@@ -20,11 +25,17 @@ class Establishment extends Equatable {
   /// Ouvert : visible et réservable par les clients.
   final bool open;
 
-  Establishment copyWith({bool? open}) =>
-      Establishment(id: id, name: name, activity: activity, district: district, open: open ?? this.open);
+  Establishment copyWith({bool? open, TeamRole? myRole}) => Establishment(
+        id: id,
+        name: name,
+        activity: activity,
+        district: district,
+        open: open ?? this.open,
+        myRole: myRole ?? this.myRole,
+      );
 
   @override
-  List<Object?> get props => [id, name, activity, district, open];
+  List<Object?> get props => [id, name, activity, district, open, myRole];
 }
 
 /// Ce que l'élément « à traiter » ouvre quand on le touche.

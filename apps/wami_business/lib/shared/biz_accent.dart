@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:wami_core/wami_core.dart';
 
-/// Accent de WAMI Business (turquoise), distinct de Pro (bleu) et du client (orange).
+/// Accent de WAMI Business. Depuis la v2, une seule identité : l'orange WAMI,
+/// comme l'app client et WAMI Pro (décision de décembre 2026).
 abstract final class BizAccent {
-  static const glow = WamiColors.glowBus;
-  static const soft = Color(0xFF9FE6DF);
+  static const glow = WamiColors.accent;
+  static const soft = Color(0xFFFFD0AE);
 }
 
 /// Feuille basse WAMI (actions, formulaires courts). Renvoie la valeur passée à `Navigator.pop`.

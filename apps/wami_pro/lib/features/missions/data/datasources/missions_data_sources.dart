@@ -74,7 +74,7 @@ class MissionsApiDataSource implements MissionsRemoteDataSource {
   final SessionStore _session;
 
   /// Commission affichée sur la proposition (estimation, le serveur reste la référence).
-  static const _estimatedCommission = 0.15;
+  static const _estimatedCommission = 0.10; // RG-12 (validée) ; le serveur reste la référence
   static const _acceptSeconds = 30;
 
   final _kinds = <String, MissionKind>{};

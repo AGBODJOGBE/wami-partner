@@ -4,17 +4,26 @@ import 'package:go_router/go_router.dart';
 import 'package:wami_core/wami_core.dart';
 
 import '../../../../shared/biz_accent.dart';
+import '../../../../shared/business_activity.dart';
 import '../../../../shared/data_state.dart';
 import '../../../../shared/routes.dart';
 import '../../domain/entities/business_account.dart';
 import '../cubit/account_cubit.dart';
 
-/// Onglet « Compte » : entreprise, équipe, avis, déconnexion.
+/// Onglet « Compte » (v2) : entreprise, page publique, publications, abonnés, avis,
+/// équipe (titulaire seulement), réglages, déconnexion.
 class AccountPage extends StatelessWidget {
-  const AccountPage({super.key, required this.onLogout});
+  const AccountPage({super.key, required this.onLogout, this.role = TeamRole.owner, this.activity, this.onViewAs});
 
   /// Fourni par le routeur : la session repasse à « déconnecté ».
   final VoidCallback onLogout;
+
+  /// Rôle dans l'établissement courant.
+  final TeamRole role;
+  final BusinessActivity? activity;
+
+  /// Démo (faux backend) : voir l'app avec un autre rôle.
+  final void Function(TeamRole? role)? onViewAs;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +34,7 @@ class AccountPage extends StatelessWidget {
         return WamiScreen(
           showBack: false,
           title: 'Compte',
-          glow: BizAccent.glow,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
           body: a == null
               ? (s.status == LoadStatus.failure
                   ? WamiErrorView(failure: s.failure!, onRetry: context.read<AccountCubit>().load)
@@ -39,37 +48,83 @@ class AccountPage extends StatelessWidget {
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(a.businessName, style: t.titleMedium),
                           Text('${a.ownerName} · ${a.phone}', style: t.bodySmall),
-                          Text('Partenaire depuis ${a.memberSince}', style: t.bodySmall),
+                          Text('${role.label} · partenaire depuis ${a.memberSince}', style: t.bodySmall),
                         ]),
                       ),
                     ]),
                   ),
+                  GlassGroup(
+                    header: 'Ma présence sur WAMI',
+                    children: [
+                      ListRow(title: 'Ma page', subtitle: 'Description, horaires, équipements, aperçu client', icon: Icons.storefront_outlined, onTap: () => context.push(BizRoutes.publicPage)),
+                      ListRow(title: 'Publications', subtitle: '« Ce soir » : 24 h en tête de Découvrir', icon: Icons.photo_library_outlined, onTap: () => context.push(BizRoutes.publications)),
+                      ListRow(title: 'Abonnés', subtitle: 'Chiffres et provenance', icon: Icons.people_outline_rounded, onTap: () => context.push(BizRoutes.followers)),
+                      ListRow(
+                        title: 'Avis clients',
+                        subtitle: 'Lire et répondre une fois publiquement',
+                        icon: Icons.star_outline_rounded,
+                        onTap: () => context.push(BizRoutes.reviews),
+                      ),
+                    ],
+                  ),
                   GlassGroup(children: [
-                    ListRow(
-                      title: 'Équipe',
-                      subtitle: '${a.team.length} membre${a.team.length > 1 ? 's' : ''}',
-                      icon: Icons.group_rounded,
-                      trailing: Icon(Icons.chevron_right_rounded, color: context.wami.inkMuted),
-                      onTap: () async {
-                        await context.push(BizRoutes.team);
-                        if (context.mounted) context.read<AccountCubit>().load();
-                      },
-                    ),
-                    ListRow(
-                      title: 'Avis clients',
-                      subtitle: 'Lire et répondre',
-                      icon: Icons.star_rounded,
-                      iconColor: WamiColors.star,
-                      trailing: Icon(Icons.chevron_right_rounded, color: context.wami.inkMuted),
-                      onTap: () => context.push(BizRoutes.reviews),
-                    ),
+                    if (role.managesTeam)
+                      ListRow(
+                        title: 'Équipe',
+                        subtitle: '${a.team.length} membre${a.team.length > 1 ? 's' : ''} · gérants et contrôleurs d’entrée',
+                        icon: Icons.group_outlined,
+                        onTap: () async {
+                          await context.push(BizRoutes.team);
+                          if (context.mounted) context.read<AccountCubit>().load();
+                        },
+                      ),
+                    ListRow(title: 'Réglages', subtitle: 'Affichage clair, sombre ou automatique', icon: Icons.settings_outlined, onTap: () => context.push(BizRoutes.settings)),
                     const ListRow(title: 'Documents et contrat', subtitle: 'À valider', icon: Icons.description_outlined),
                     const ListRow(title: 'Aide et support', subtitle: 'À valider : WhatsApp, appel ?', icon: Icons.support_agent_rounded),
                   ]),
+                  if (onViewAs != null)
+                    GlassGroup(
+                      header: 'Démo : voir l’app comme…',
+                      children: [
+                        for (final r in TeamRole.values.where((r) => r != TeamRole.staff))
+                          ListRow(
+                            title: r.label,
+                            subtitle: r.rights,
+                            icon: r == role ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
+                            iconColor: r == role ? WamiColors.accent : null,
+                            onTap: () => onViewAs!(r == TeamRole.owner ? null : r),
+                          ),
+                      ],
+                    ),
                   WamiGhostButton(label: 'Se déconnecter', icon: Icons.logout_rounded, onPressed: onLogout),
                 ]),
         );
       },
+    );
+  }
+}
+
+/// Réglages : affichage clair, sombre ou automatique la nuit.
+class SettingsPage extends StatelessWidget {
+  const SettingsPage({super.key, required this.theme});
+  final WamiThemeController theme;
+
+  @override
+  Widget build(BuildContext context) {
+    return WamiScreen(
+      title: 'Réglages',
+      body: Gap(children: [
+        const SectionLabel('Affichage'),
+        ListenableBuilder(
+          listenable: theme,
+          builder: (context, _) => WamiSegmented<WamiDisplayMode>(
+            options: [for (final m in WamiDisplayMode.values) (m, m.label)],
+            value: theme.mode,
+            onChanged: theme.setMode,
+          ),
+        ),
+        Text('En automatique, l’app passe en sombre de 18 h 30 à 6 h 30.', style: Theme.of(context).textTheme.bodySmall),
+      ]),
     );
   }
 }
@@ -143,7 +198,7 @@ class _InviteForm extends StatefulWidget {
 class _InviteFormState extends State<_InviteForm> {
   String _name = '';
   String _phone = '';
-  TeamRole _role = TeamRole.staff;
+  TeamRole _role = TeamRole.manager;
 
   @override
   Widget build(BuildContext context) {
@@ -152,7 +207,7 @@ class _InviteFormState extends State<_InviteForm> {
       WamiTextField(hint: 'Nom', icon: Icons.person_outline_rounded, onChanged: (v) => _name = v),
       WamiTextField(hint: '01 97 00 00 00', prefixText: '+229 ', keyboardType: TextInputType.phone, onChanged: (v) => _phone = v),
       WamiSegmented<TeamRole>(
-        options: const [(TeamRole.manager, 'Gérant'), (TeamRole.staff, 'Employé')],
+        options: const [(TeamRole.manager, 'Gérant'), (TeamRole.gatekeeper, 'Contrôleur'), (TeamRole.staff, 'Employé')],
         value: _role,
         onChanged: (r) => setState(() => _role = r),
       ),

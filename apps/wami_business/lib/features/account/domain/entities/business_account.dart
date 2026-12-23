@@ -1,14 +1,8 @@
 import 'package:equatable/equatable.dart';
 
-enum TeamRole {
-  owner('Propriétaire', 'Tout, y compris finances et équipe'),
-  manager('Gérant', 'Activité, offre et avis. Pas les finances'),
-  staff('Employé', 'Activité du jour uniquement');
+import '../../../../shared/team_role.dart';
 
-  const TeamRole(this.label, this.rights);
-  final String label;
-  final String rights;
-}
+export '../../../../shared/team_role.dart';
 
 class TeamMember extends Equatable {
   const TeamMember({required this.id, required this.name, required this.phone, required this.role, this.pending = false});

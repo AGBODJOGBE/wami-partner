@@ -28,12 +28,14 @@ class WamiThemeController extends ChangeNotifier {
   })  : _mode = initial,
         _clock = clock ?? DateTime.now {
     _resolved = _resolve();
-    _timer = Timer.periodic(const Duration(minutes: 1), (_) => _refresh());
   }
 
   final void Function(WamiDisplayMode mode)? onChanged;
   final DateTime Function() _clock;
-  late final Timer _timer;
+  /// Horloge du mode automatique : tourne seulement tant que quelqu'un écoute
+  /// (pas de minuterie qui traîne dans les tests ni en arrière-plan).
+  Timer? _timer;
+  int _listeners = 0;
   WamiDisplayMode _mode;
   late ThemeMode _resolved;
 
@@ -70,8 +72,27 @@ class WamiThemeController extends ChangeNotifier {
   }
 
   @override
+  void addListener(VoidCallback listener) {
+    super.addListener(listener);
+    _listeners++;
+    _timer ??= Timer.periodic(const Duration(minutes: 1), (_) => _refresh());
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    _listeners--;
+    if (_listeners <= 0) {
+      _listeners = 0;
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+
+  @override
   void dispose() {
-    _timer.cancel();
+    _timer?.cancel();
+    _timer = null;
     super.dispose();
   }
 }

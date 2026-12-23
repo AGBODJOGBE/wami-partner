@@ -10,7 +10,7 @@ class FarePolicy extends Equatable {
     this.waitingRatePerMinute = 50,
     this.pauseBilled = true,
     this.pauseRatePerMinute = 25,
-    this.commissionRate = 0.15,
+    this.commissionRate = 0.10,
     this.noShowCancelSeconds = 300,
   });
 

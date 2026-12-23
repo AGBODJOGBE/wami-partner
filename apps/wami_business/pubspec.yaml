@@ -1,5 +1,5 @@
 name: wami_business
-description: WAMI Business — application des établissements partenaires (restaurants, hôtels, propriétaires, compagnies de bus).
+description: WAMI Business — application des établissements partenaires (restaurants, lieux de loisirs, hôtels, propriétaires, organisateurs, compagnies de bus).
 publish_to: "none"
 version: 0.1.0+1
 
@@ -17,6 +17,10 @@ dependencies:
   equatable: ^2.0.5
   get_it: ^8.0.2
   go_router: ^14.6.2
+  # Plugins propres à WAMI Business (règle 4 : jamais dans le socle).
+  mobile_scanner: ^6.0.2        # scan des pass à l'entrée (caméra)
+  image_picker: ^1.1.2          # photos des publications
+  shared_preferences: ^2.3.3    # thème choisi (clair, sombre, auto)
 
 dev_dependencies:
   flutter_test:

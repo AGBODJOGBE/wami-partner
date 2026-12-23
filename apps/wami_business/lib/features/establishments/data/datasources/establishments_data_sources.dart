@@ -1,6 +1,7 @@
 import 'package:wami_core/wami_core.dart';
 
 import '../../../../shared/business_activity.dart';
+import '../../../../shared/team_role.dart';
 import '../../domain/entities/establishment.dart';
 
 abstract interface class EstablishmentsRemoteDataSource {
@@ -15,6 +16,7 @@ Establishment _establishment(Map<String, dynamic> j) => Establishment(
       activity: BusinessActivity.values.byName(j['activity'] as String),
       district: j['district'] as String? ?? '',
       open: j['open'] as bool? ?? false,
+      myRole: TeamRole.parse(j['my_role']),
     );
 
 /// Endpoints à valider.
@@ -67,6 +69,8 @@ class EstablishmentsFakeDataSource implements EstablishmentsRemoteDataSource {
     const Establishment(id: 'hotel-1', name: 'Hôtel Les Cocotiers', activity: BusinessActivity.hotel, district: 'Fidjrossè, Cotonou', open: true),
     const Establishment(id: 'home-1', name: 'Résidence Akpakpa', activity: BusinessActivity.apartments, district: 'Akpakpa, Cotonou', open: true),
     const Establishment(id: 'bus-1', name: 'Trans-Alibori Express', activity: BusinessActivity.busCompany, district: 'Gare de Jonquet, Cotonou', open: true),
+    const Establishment(id: 'fun-1', name: 'Le Ponton de Fidjrossè', activity: BusinessActivity.leisure, district: 'Fidjrossè, Cotonou', open: true),
+    const Establishment(id: 'org-1', name: 'Cotonou Live Sessions', activity: BusinessActivity.organizer, district: 'Cotonou', open: true),
   ];
 
   @override
@@ -126,6 +130,32 @@ class EstablishmentsFakeDataSource implements EstablishmentsRemoteDataSource {
           inbox: [
             InboxItem(title: '2 demandes de visite', subtitle: 'Acceptez ou proposez un autre créneau', target: InboxTarget.activity, urgent: true),
             InboxItem(title: 'Versement du 1er du mois', subtitle: 'Loyer de l’appartement B2 reçu', target: InboxTarget.finances),
+          ],
+        ),
+      ActivityFamily.leisure => const DashboardSnapshot(
+          revenueToday: 0,
+          activityCount: 540,
+          activityLabel: 'clics « Y aller »',
+          rating: 4.5,
+          reviewsCount: 206,
+          week: [310, 420, 690, 880, 350, 290, 540],
+          weekLabels: labels,
+          inbox: [
+            InboxItem(title: 'Rien de prévu « Ce soir »', subtitle: 'Une publication du jour double vos visites', target: InboxTarget.activity, urgent: true),
+            InboxItem(title: '2 avis sans réponse', subtitle: 'Répondre montre que vous êtes là', target: InboxTarget.reviews),
+          ],
+        ),
+      ActivityFamily.events => const DashboardSnapshot(
+          revenueToday: 380000,
+          activityCount: 612,
+          activityLabel: 'pass vendus',
+          rating: 4.7,
+          reviewsCount: 58,
+          week: [210000, 340000, 520000, 610000, 280000, 300000, 380000],
+          weekLabels: labels,
+          inbox: [
+            InboxItem(title: 'Nouvel An : portes à 20 h', subtitle: 'Téléchargez la liste des pass avant l’ouverture', target: InboxTarget.activity, urgent: true),
+            InboxItem(title: 'Sunset Session en validation', subtitle: 'Réponse de l’équipe Catalogue sous 24 h', target: InboxTarget.activity),
           ],
         ),
       ActivityFamily.transport => const DashboardSnapshot(

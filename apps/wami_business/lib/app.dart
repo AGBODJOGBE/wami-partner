@@ -44,11 +44,16 @@ class _WamiBusinessAppState extends State<WamiBusinessApp> {
           if (s.phase == SessionPhase.active) _establishments.load();
           if (s.phase == SessionPhase.signedOut) _establishments.clear();
         },
-        child: MaterialApp.router(
-          title: 'WAMI Business',
-          debugShowCheckedModeBanner: false,
-          theme: WamiTheme.dark(),
-          routerConfig: _router.config,
+        child: ListenableBuilder(
+          listenable: sl<WamiThemeController>(),
+          builder: (context, _) => MaterialApp.router(
+            title: 'WAMI Business',
+            debugShowCheckedModeBanner: false,
+            theme: WamiTheme.light(),
+            darkTheme: WamiTheme.dark(),
+            themeMode: sl<WamiThemeController>().themeMode,
+            routerConfig: _router.config,
+          ),
         ),
       ),
     );
