@@ -2,7 +2,7 @@
 # Génère les dossiers android/ et ios/ de WAMI Pro puis y déclare SES permissions
 # (règle 4 : jamais dans le socle, jamais dans WAMI Business).
 #
-# Usage : ./tool/setup_pro_platform.sh        (depuis la racine, Flutter ≥ 3.27 requis)
+# Usage : ./tool/setup_pro_platform.sh        (depuis la racine, Flutter ≥ 3.32 requis)
 # Idempotent : relançable sans doubler les lignes.
 set -euo pipefail
 

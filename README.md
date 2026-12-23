@@ -191,7 +191,7 @@ prévoit de le faire passer dans Bus Bénin.
 
 ## Démarrer
 
-Prérequis : Flutter ≥ 3.27 (Dart ≥ 3.6).
+Prérequis : Flutter ≥ 3.32 (Dart ≥ 3.8), comme l’app client (thème v2).
 
 Les dossiers `android/` et `ios/` ne sont pas inclus.
 

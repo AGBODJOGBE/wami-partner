@@ -5,7 +5,7 @@
 # Business n'a besoin que de la caméra (scan des pass à l'entrée) et des photos
 # (publications) : aucune localisation, aucune notification en arrière-plan ici.
 #
-# Usage : ./tool/setup_business_platform.sh        (depuis la racine, Flutter ≥ 3.27 requis)
+# Usage : ./tool/setup_business_platform.sh        (depuis la racine, Flutter ≥ 3.32 requis)
 # Idempotent : relançable sans doubler les lignes.
 set -euo pipefail
 
